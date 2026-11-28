@@ -15,12 +15,11 @@
     <section class="auth-card" aria-labelledby="login-title"><h2 id="login-title">Welcome back</h2><p class="muted">Enter your account email and password.</p>
       <form id="login-form" novalidate>
         <div class="field"><label for="email">Email</label><input class="form-control" id="email" name="email" type="email" autocomplete="username" maxlength="150" required><span id="email-error" class="field-error" hidden></span></div>
-        <div class="field"><label for="password">Password</label><div class="password-control"><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-hint"><button class="password-toggle" type="button" aria-controls="password" aria-pressed="false" aria-label="Show password" data-password-toggle="password" data-password-label="password">Show</button></div><span class="hint" id="password-hint">Use your ReFind account password.</span></div>
+        <div class="field"><label for="password">Password</label><div class="password-control"><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" aria-controls="password" aria-pressed="false" aria-label="Show password" data-password-toggle="password" data-password-label="password">Show</button></div></div>
         <div id="login-feedback" class="feedback" role="alert" tabindex="-1" hidden></div>
         <button class="btn btn-primary" id="login-submit" type="submit" disabled>Preparing sign-in…</button>
       </form>
       <a id="registration-link" class="btn btn-outline" href="{{ $BASE_PATH }}register.html" hidden>Create account</a>
-      <p class="setup-note" data-registration-offer hidden>New to ReFind? Create your Student account.</p>
     </section>
   </main>
   <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/auth-ui.js"></script><script src="js/auth-forms.js"></script>
