@@ -139,4 +139,26 @@ final class Batch6ServerContractTest extends TestCase
             $this->withSession([])->get('/api/photos.php?kind=item&id='.$proofId)->assertUnauthorized();
         });
     }
+
+    public function test_ux07_available_status_filter_excludes_handover_and_closed(): void
+    {
+        $this->withSnapshot(function () {
+            $openId = (string) $this->item($this->studentA, 'FOUND', 'OPEN', 1, 35, 'UX07StatusProbe Open');
+            $reviewId = (string) $this->item($this->studentA, 'FOUND', 'UNDER_REVIEW', 1, 35, 'UX07StatusProbe Review');
+            $matchId = (string) $this->item($this->studentA, 'FOUND', 'POTENTIAL_MATCH', 1, 35, 'UX07StatusProbe Match');
+            $verifId = (string) $this->item($this->studentA, 'FOUND', 'VERIFICATION', 1, 35, 'UX07StatusProbe Verif');
+            $this->item($this->studentA, 'FOUND', 'HANDOVER', 1, 35, 'UX07StatusProbe Handover');
+            $this->item($this->studentA, 'FOUND', 'RESOLVED', 1, 35, 'UX07StatusProbe Resolved');
+            $this->item($this->studentA, 'FOUND', 'UNCLAIMED_CLOSED', 1, 35, 'UX07StatusProbe Closed');
+
+            $this->asUser($this->studentB);
+            $r = $this->getJson('/api/items.php?q=UX07StatusProbe&status=AVAILABLE&limit=48')->assertOk();
+            $ids = array_column($r->json('items'), 'item_id');
+            sort($ids);
+            $expected = [$openId, $reviewId, $matchId, $verifId];
+            sort($expected);
+            $this->assertSame($expected, $ids);
+            $this->getJson('/api/items.php?status=BOGUS')->assertBadRequest()->assertJsonPath('message', 'Invalid status filter.');
+        });
+    }
 }

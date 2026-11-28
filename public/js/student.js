@@ -40,7 +40,7 @@ $(async function(){
   $('#confirm-withdraw').on('click',async function(){if(!withdrawTarget)return;const button=$(this).prop('disabled',true).text('Withdrawing…');try{await app.request('claims.php',{action:'withdraw',itemId:withdrawTarget.itemId});document.querySelector('#withdraw-dialog').close();await withdrawTarget.after();U.notify('Claim withdrawn. You can claim this item again later while it is still available.');await shell.refreshUnread();}catch(e){document.querySelector('#withdraw-dialog').close();U.showError(e);}finally{button.prop('disabled',false).text('Withdraw claim');}});
 
   async function discovery(){
-    const exploreStatuses=refs.statuses.filter(s=>!['RESOLVED','UNCLAIMED_CLOSED'].includes(s.code));
+    const exploreStatuses=[{code:'AVAILABLE',name:'Available to claim'},...refs.statuses.filter(s=>!['RESOLVED','UNCLAIMED_CLOSED'].includes(s.code))];
     const statusCodes=exploreStatuses.map(s=>s.code),categoryIds=refs.filter_categories.map(c=>String(c.id)),locationIds=refs.filter_locations.map(l=>String(l.id));
     let type=(params.get('type')||'').toUpperCase(),currentPage=validPage(params.get('page')),request=0,timer;
     if(!['LOST','FOUND'].includes(type))type='';
@@ -92,7 +92,7 @@ $(async function(){
     async function load(next=currentPage){currentPage=next;const seq=++request;$('.filter-panel').removeClass('is-photo-results');clearPage();loading(true);tabState('[data-filter-type]','data-filter-type',type);syncFilterButton();const values={q:$('#filter-q').val().trim(),...structured(),page:currentPage};
       try{const data=await get('items.php',{...values,active:values.status?'':'1'});if(seq!==request)return;
         if(data.total&&currentPage>data.pages)return load(data.pages);
-        $('#result-count').text(U.plural(data.total,{LOST:'lost report',FOUND:'found report'}[type]||'report')+' · '+(values.status?'':'active · ')+'newest first');if(data.items.length)showList('#browse-results',data.items);else $('#browse-results').empty().append(noResults(values));U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'browse.html?'+query(values));loading(false);document.body.dataset.ready='true';}catch(e){if(seq===request)failed(e);}}
+        $('#result-count').text(U.plural(data.total,{LOST:'lost report',FOUND:'found report'}[type]||'report')+' · '+(values.status==='AVAILABLE'?'available · ':(values.status?'':'active · '))+'newest first');if(data.items.length)showList('#browse-results',data.items);else $('#browse-results').empty().append(noResults(values));U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'browse.html?'+query(values));loading(false);document.body.dataset.ready='true';}catch(e){if(seq===request)failed(e);}}
     $('#filter-toggle').on('click',()=>{const open=$('#advanced-filters').prop('hidden');$('#advanced-filters').prop('hidden',!open);$('#filter-toggle').attr('aria-expanded',String(open));});
     $('#filter-q').on('input',()=>{clearTimeout(timer);if(photo?.active()){photo.clear(false);return;}timer=setTimeout(()=>load(1),200);});$('#filter-category,#filter-location,#filter-status,#filter-date').on('change',refresh);
     $('[data-filter-type]').on('click',function(){type=$(this).attr('data-filter-type');refresh();});$('#clear-filters,#clear-filters-panel').on('click',()=>{$('#filter-category,#filter-location,#filter-status,#filter-date').val('');refresh();});bindRetry(load);U.trackReturn('browse','Back to Explore');await load();U.restoreReturn('browse');
