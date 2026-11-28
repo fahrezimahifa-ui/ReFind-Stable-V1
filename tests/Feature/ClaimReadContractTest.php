@@ -89,6 +89,8 @@ final class ClaimReadContractTest extends TestCase
         $this->assertEmpty(array_intersect(array_keys($result->json('claims.0')), [
             'ownership_photos', 'file_path', 'claimant_email', 'claimant_student_id', 'verification_clue', 'revision',
         ]));
+        $itemRead = $this->getJson('/api/items.php?id='.$fixture['item'])->assertOk()->json('item');
+        $this->assertEmpty(array_intersect(array_keys($itemRead), ['reporter_email', 'reporter_student_id']));
         $this->getJson('/api/claims.php?id='.$fixture['other'])->assertNotFound()->assertJsonPath('code', 'not_found');
         $this->getJson('/api/claims.php?id=4294967295')->assertNotFound();
         $this->getJson('/api/claims.php?id='.$claims[0].'&itemId=4294967295')->assertNotFound();
@@ -137,6 +139,14 @@ final class ClaimReadContractTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/D', $terminal->json('claim.revision'));
         $this->assertStringNotContainsString($fixture['photoPath'], $terminal->getContent());
         $this->assertStringEndsWith('@refind-poc.invalid', $terminal->json('claim.claimant_email'));
+        $reporter = User::findOrFail(2);
+        $this->assertSame($reporter->email, $terminal->json('claim.item.reporter_email'));
+        $this->assertSame($reporter->student_id, $terminal->json('claim.item.reporter_student_id'));
+        if (ClaimStages::has('status')) {
+            $staffReport = $this->getJson('/api/staff.php?resource=reports&id='.$fixture['item'])->assertOk()->json('report');
+            $this->assertSame($reporter->email, $staffReport['reporter_email']);
+            $this->assertSame($reporter->student_id, $staffReport['reporter_student_id']);
+        }
         $this->get('/api/photos.php?kind=claim&id='.$fixture['proof'])->assertOk()->assertHeader('Content-Type', 'image/png');
 
         $detail = $this->getJson($path.$id)->assertOk()

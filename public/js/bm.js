@@ -148,6 +148,17 @@ $(async function () {
   const group = (title, ...content) => $('<section>').addClass('bm-group').append(title ? $('<h3>').addClass('bm-group-title').text(title) : null, ...content);
   // A missing value reads as missing (muted), so it never outweighs its label.
   const placeholder = text => $('<span>').addClass('value-empty').text(text);
+  function reporterContact(report) {
+    if (!report?.reporter_name) return placeholder('Not specified');
+    const box = $('<div>').addClass('bm-person').append(shell.identity(report.reporter_name, report.reporter_avatar_url));
+    if (report.reporter_email || report.reporter_student_id) {
+      const details = $('<div>').addClass('bm-person-meta');
+      if (report.reporter_email) details.append($('<a>').addClass('bm-person-email').attr('href', 'mailto:' + report.reporter_email).text(report.reporter_email));
+      if (report.reporter_student_id) details.append($('<span>').addClass('bm-person-id').text('Student ID: ' + report.reporter_student_id));
+      box.append(details);
+    }
+    return box;
+  }
   function field(title, text, extra = '') { return $('<section>').addClass('bm-field ' + extra).append($('<h3>').addClass('bm-field-label').text(title), $('<p>').toggleClass('value-empty', !text).text(text || 'Not specified')); }
   function block(title, text, priv = false) { return $('<div>').addClass('bm-block' + (priv ? ' private' : '')).append($('<h3>').text(title), $('<p>').toggleClass('value-empty', !text).text(text || 'No identifying detail recorded.')); }
   function meta(values) { const list = $('<dl>').addClass('detail-meta'); values.forEach(([title, value]) => list.append($('<div>').append($('<dt>').text(title), $('<dd>').append(value instanceof jQuery ? value : value ? document.createTextNode(String(value)) : placeholder('Not specified'))))); return list; }
@@ -184,7 +195,7 @@ $(async function () {
     // Three purposeful groups: who claims it, which item (details, every public photo, then its description), and the
     // ownership evidence side by side (the claimant's photos sit with their answer, opposite the finder's private clue).
     box.append(group('Claimant', meta([['Name',shell.identity(claim.claimant_name,claim.claimant_avatar_url)],['Email',claim.claimant_email],['Student ID',claim.claimant_student_id],['Submitted',U.date(claim.created_at,true)],...(claim.resubmitted_at ? [['Resubmitted',U.date(claim.resubmitted_at,true)]] : [])])));
-    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Reported by (Finder)',claim.item.reporter_name ? shell.identity(claim.item.reporter_name,claim.item.reporter_avatar_url) : placeholder('Not specified')],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
+    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Reported by (Finder)',reporterContact(claim.item)],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
     box.append(group('Ownership evidence', claim.previous_request ? field('Your previous request · ' + U.date(claim.previous_request.at,true), claim.previous_request.note, 'bm-outcome') : null,
       $('<div>').addClass('bm-compare').append(block('Claimant answer',claim.ownership_answer).append(evidence(claim.ownership_photos,"Claimant's private photos")), block("Finder's private clue",claim.item.verification_clue,true))));
     if (claim.lost) box.append($('<section>').addClass('bm-audit').append(block("Lost owner's ownership details",claim.lost.verification_clue,true).append(evidence(claim.lost.ownership_photos,"Lost owner's private photos")), U.navAction('Open linked report',U.itemUrl(claim.lost.item_id))));
@@ -226,7 +237,7 @@ $(async function () {
   function reportDetail(report) {
     // Two groups: the public report, then what only Building Management sees.
     const box = $('<article>').attr('data-detail-report-id',report.item_id).append(recordHeading(report.title,U.chips(report)),
-      group(null, meta([['Type',report.item_type === 'LOST' ? 'Lost' : 'Found'],[report.item_type === 'LOST' ? 'Last seen at' : 'Found at',U.locationText(report)],[report.item_type === 'LOST' ? 'Date lost' : 'Date found',U.eventDate(report)],['Reporter',shell.identity(report.reporter_name,report.reporter_avatar_url)]]), evidence(report.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', report.description)),
+      group(null, meta([['Type',report.item_type === 'LOST' ? 'Lost' : 'Found'],[report.item_type === 'LOST' ? 'Last seen at' : 'Found at',U.locationText(report)],[report.item_type === 'LOST' ? 'Date lost' : 'Date found',U.eventDate(report)],['Reporter',reporterContact(report)]]), evidence(report.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', report.description)),
       group(null, block(report.item_type === 'LOST' ? 'Ownership details' : 'Private clue',report.verification_clue,true).append(evidence(report.ownership_photos,'Private photos'))));
     const actions = $('<div>').addClass('bm-detail-actions');
     if (report.allowed_statuses.length) actions.append(actionButton('status',{kind:'report',id:report.item_id,revision:report.revision,record:report}));

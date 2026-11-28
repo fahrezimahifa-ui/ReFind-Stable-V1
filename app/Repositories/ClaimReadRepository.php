@@ -160,9 +160,16 @@ final class ClaimReadRepository
     public function staffReport(int $id, array $user): array
     {
         $raw = $this->items->findItem($id);
-        $public = (array) DB::selectOne('SELECT '.$this->items->publicColumns().',u.avatar_path AS reporter_avatar_path FROM v_items_overview v JOIN users u ON u.user_id=v.reporter_user_id WHERE v.item_id=?', [$id]);
+        $public = (array) DB::selectOne('SELECT '.$this->items->publicColumns().',u.avatar_path AS reporter_avatar_path,u.email AS reporter_email,u.student_id AS reporter_student_id,u.role AS reporter_role FROM v_items_overview v JOIN users u ON u.user_id=v.reporter_user_id WHERE v.item_id=?', [$id]);
+        $reporterEmail = $public['reporter_email'] ?? null;
+        $reporterStudentId = ($public['reporter_role'] ?? '') === 'STUDENT' ? ($public['reporter_student_id'] ?? null) : null;
+        unset($public['reporter_email'], $public['reporter_student_id'], $public['reporter_role']);
         $context = $this->items->projectionContext([$public], $user);
         $report = $this->items->safeItem($public, $user, $context);
+        if (($user['role'] ?? '') === 'BUILDING_MANAGEMENT') {
+            $report['reporter_email'] = $reporterEmail;
+            $report['reporter_student_id'] = $reporterStudentId;
+        }
         $report['verification_clue'] = $raw['verification_clue'];
         $report['ownership_photos'] = $this->photoUrls(array_column($this->rows("SELECT photo_id FROM item_photos WHERE item_id=? AND photo_kind='OWNERSHIP' ORDER BY photo_id", [$id]), 'photo_id'), 'item');
 

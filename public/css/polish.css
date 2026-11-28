@@ -851,3 +851,8 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .item-private-summary{display:flex;align-items:flex-start;gap:9px;margin:0 0 var(--space-2);padding:10px 14px;border:1px solid var(--private-line);border-radius:var(--radius-status);background:var(--glass-private);color:var(--private-text);font-size:13.5px;line-height:1.45}
 .item-private-summary[hidden]{display:none}
 .item-private-summary svg{flex:none;margin-top:2px;color:var(--private-text)}
+/* Walkthrough fixes batch 6 (UX-30): quiet stacked reporter email and student ID under identity in BM records. */
+.bm-person{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.bm-person-meta{display:flex;flex-direction:column;gap:2px;max-width:100%;font-size:13.5px;line-height:1.4;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.bm-person-email{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.bm-person-email:hover,.bm-person-email:focus-visible{color:var(--primary-hover)}
