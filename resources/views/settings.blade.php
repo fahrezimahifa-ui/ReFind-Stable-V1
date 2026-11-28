@@ -22,9 +22,9 @@
         <h2 id="password-title">Change password</h2><p>Your current session stays signed in. Other sessions will need to log in again.</p>
         <form id="password-form" novalidate>
           <fieldset id="password-fields" disabled>
-            <div class="field"><label for="current-password">Current password</label><input class="form-control" id="current-password" type="password" autocomplete="current-password" required aria-describedby="current-password-error"><span class="field-error" id="current-password-error" hidden></span></div>
-            <div class="field"><label for="new-password">New password</label><input class="form-control" id="new-password" type="password" autocomplete="new-password" required aria-describedby="password-policy new-password-error"><span class="policy-count" id="password-policy" aria-live="polite">Use at least 10 characters.</span><span class="field-error" id="new-password-error" hidden></span></div>
-            <div class="field"><label for="confirm-password">Confirm new password</label><input class="form-control" id="confirm-password" type="password" autocomplete="new-password" required aria-describedby="confirm-password-error"><span class="field-error" id="confirm-password-error" hidden></span></div>
+            <div class="field"><label for="current-password">Current password</label><div class="password-control"><input class="form-control" id="current-password" type="password" autocomplete="current-password" required aria-describedby="current-password-error"><button class="password-toggle" type="button" aria-controls="current-password" aria-pressed="false" aria-label="Show current password" data-password-toggle="current-password" data-password-label="current password">Show</button></div><span class="field-error" id="current-password-error" hidden></span></div>
+            <div class="field"><label for="new-password">New password</label><div class="password-control"><input class="form-control" id="new-password" type="password" autocomplete="new-password" required aria-describedby="password-policy new-password-error"><button class="password-toggle" type="button" aria-controls="new-password" aria-pressed="false" aria-label="Show new password" data-password-toggle="new-password" data-password-label="new password">Show</button></div><span class="policy-count" id="password-policy" aria-live="polite">Use at least 10 characters.</span><span class="field-error" id="new-password-error" hidden></span></div>
+            <div class="field"><label for="confirm-password">Confirm new password</label><div class="password-control"><input class="form-control" id="confirm-password" type="password" autocomplete="new-password" required aria-describedby="confirm-password-error"><button class="password-toggle" type="button" aria-controls="confirm-password" aria-pressed="false" aria-label="Show confirm new password" data-password-toggle="confirm-password" data-password-label="confirm new password">Show</button></div><span class="field-error" id="confirm-password-error" hidden></span></div>
             <div class="account-actions"><button class="btn btn-primary" id="password-save" type="submit">Update password</button></div>
           </fieldset>
           <div class="feedback" id="password-feedback" role="status" tabindex="-1" hidden></div>
@@ -34,6 +34,6 @@
     </div>
     <p class="app-version">Version 1.0.0</p>
   </main>
-  <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/account-ui.js"></script>
+  <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/account-ui.js"></script><script src="js/auth-forms.js"></script>
 </body>
 </html>

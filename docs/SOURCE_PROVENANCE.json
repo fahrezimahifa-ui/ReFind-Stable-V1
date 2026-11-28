@@ -72,6 +72,10 @@
     "js/photo-search.js": {
       "sha256": "08a8846207ca5efe83e9fabf1bff9fe7d62143feee5bf74f97c656be3b6879e9",
       "reason": "Laravel-only (Stable round 5): Lens-style photo search control shared by Explore and the BM Reports tab: camera button in the search field, crop screen (box preset to the whole photo), up to 3 photos in a chip, client-side JPEG preparation (at most 1200 px and 250 KB, EXIF dropped), and the search request; optional in-pill switch (BM Lost/All) and container placement. Walkthrough fixes batch 1 (AX-02): visible inline role=alert error status below search bar and capped camera aria-disabled notice at 3 photos. Walkthrough fixes batch 1 (UX-08): show No close matches chip wording after zero-match search settles."
+    },
+    "js/auth-forms.js": {
+      "sha256": "7b8aa6e4c7ce4852ea22216daecc6aba011857aceb166bfa718f9d93fad3049e",
+      "reason": "Laravel-only (Walkthrough fixes batch 4): auth and account form enhancements without modifying pinned native scripts (auth-ui.js, registration-ui.js, account-ui.js). Walkthrough fixes batch 4 (UX-02): accessible Show/Hide password toggles on Login and Account settings."
     }
   },
   "laravel_divergences": [
