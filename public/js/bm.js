@@ -185,6 +185,14 @@ $(async function () {
     do d.setUTCDate(d.getUTCDate() + 1); while ([0,6].includes(new Date(d.getTime() + 7 * 3600000).getUTCDay()));
     return localInput(d);
   }
+  // Default pickup area: Building Management's service desk from reference data (UX-28), never a hard-coded ID.
+  function deskLocationId() {
+    const list = refs?.locations || [];
+    const deskText = String(refs?.pickup_desk?.location || '').toLowerCase();
+    const byDesk = deskText ? list.filter(l => l.name && new RegExp('(^|\\W)' + String(l.name).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|\\W)').test(deskText)).sort((a, b) => b.name.length - a.name.length)[0] : null;
+    const match = byDesk || list.find(l => /\bgedung\s*a\b/i.test(String(l.name || '')) || /^gedung[_ -]?a$/i.test(String(l.code || '')));
+    return match ? String(match.id) : '';
+  }
   function handoverDetail(record) {
     const returned = record.handover_status === 'COMPLETED', scheduled = record.handover_status === 'SCHEDULED';
     const notes = record.notes === 'Arrange pickup with Building Management.' ? 'Awaiting a pickup appointment.' : record.notes;
@@ -317,7 +325,8 @@ $(async function () {
       if (draft?.status) select.val(draft.status);
     }
     if (['schedule','reschedule'].includes(action)) {
-      $('#operation-location').val(draft?.location ?? record.pickup_location_id ?? '');
+      const defaultLocation = action === 'schedule' && !record.scheduled_at ? (deskLocationId() || record.pickup_location_id || '') : (record.pickup_location_id || deskLocationId() || '');
+      $('#operation-location').val(draft?.location ?? defaultLocation);
       $('#operation-date').attr('min', localInput(new Date())).val(draft?.date ?? (record.scheduled_at ? localInput(record.scheduled_at) : nextWorkingSlot()));
     }
     const early = action === 'complete' && record.scheduled_at && new Date(record.scheduled_at) > new Date();
