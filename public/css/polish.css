@@ -816,17 +816,19 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .avatar-remove-dialog h2{font-size:22px;margin:0 0 8px}
 .avatar-remove-dialog p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
 .avatar-remove-dialog .btn-danger{--bs-btn-bg:var(--danger-solid);--bs-btn-border-color:var(--danger-solid);--bs-btn-hover-bg:var(--danger-hover);--bs-btn-hover-border-color:var(--danger-hover);--bs-btn-active-bg:var(--danger-pressed);--bs-btn-active-border-color:var(--danger-pressed)}
-/* Walkthrough fixes batch 5 (UX-06): inline urgent status cue beside "Follow my reports and claims" on signed-in Home. */
-#member-home .home-follow-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:44px;margin-top:var(--space-2)}
-#member-home .home-follow-row .home-follow{margin-top:0;min-height:44px;padding:4px 0}
-.home-urgent-cue{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:6px 13px;border:1px solid var(--info-line);border-radius:999px;background:var(--info-bg);color:var(--info);font-size:13px;font-weight:600;line-height:1.35;text-decoration:none;box-shadow:0 1px 2px rgb(20 32 62 / .05);transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+/* Walkthrough fixes batch 5 (UX-06): calm non-clickable status readout beside the primary "Follow my reports and claims" link on signed-in Home. */
+#member-home .home-follow-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:44px;margin-top:var(--space-2)}
+#member-home .home-follow-row .home-follow{display:inline-flex;align-items:center;gap:6px;margin-top:0;min-height:44px;padding:4px 0;font-weight:600;color:var(--link);text-decoration:none}
+#member-home .home-follow-row .home-follow:hover{color:var(--primary-hover);text-decoration:underline;text-underline-offset:3px}
+#member-home .home-follow-row .home-follow .home-follow-arrow{width:15px;height:15px;flex:none;transition:transform 140ms ease}
+#member-home .home-follow-row .home-follow:hover .home-follow-arrow{transform:translateX(2px)}
+.home-urgent-cue{display:inline-flex;align-items:center;gap:7px;max-width:100%;font-size:13px;font-weight:500;line-height:1.4;color:var(--muted);cursor:default}
 .home-urgent-cue[hidden]{display:none}
-.home-urgent-cue::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.88}
-.home-urgent-cue:hover{border-color:var(--info);text-decoration:underline;text-underline-offset:2px}
-.home-urgent-cue.is-urgent{border-color:var(--warning-line);background:var(--warning-bg);color:var(--warning)}
-.home-urgent-cue.is-urgent:hover{background:var(--warning-active);border-color:var(--warning)}
-.home-urgent-cue:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.home-urgent-cue{transition:none}}
+.home-urgent-cue::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--possible)}
+.home-urgent-cue.is-urgent{color:var(--warning);font-weight:600}
+.home-urgent-cue.is-urgent::before{background:var(--warning)}
+@media(min-width:520px){.home-urgent-cue{border-left:1px solid var(--line);padding-left:14px}}
+@media(prefers-reduced-motion:reduce){#member-home .home-follow-row .home-follow .home-follow-arrow{transition:none}#member-home .home-follow-row .home-follow:hover .home-follow-arrow{transform:none}}
 /* Walkthrough fixes batch 5 (UX-07): hide empty desktop Clear filters without shifting .results-line height. */
 #clear-filters[hidden]{display:none}
 @media(min-width:768px){.results-line{min-height:44px}}

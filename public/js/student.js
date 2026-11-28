@@ -939,9 +939,12 @@ $(async function(){
         const urgent=replyCount>0||pickupCount>0;
         $('#home-urgent-cue')
           .text(parts.join(' · '))
-          .attr('href',app.base+(urgent?'my-reports.html?tab=claims':'my-reports.html?tab=reports'))
           .toggleClass('is-urgent',urgent)
           .prop('hidden',false);
+        $('#home-follow').attr({
+          href:app.base+(urgent?'my-reports.html?tab=claims':'my-reports.html?tab=reports'),
+          'aria-describedby':'home-urgent-cue'
+        });
       }
     }catch(e){$('#home-reports').empty().append(U.empty('Recent reports could not load','Refresh the page to try again.'));}
     $('#home-discovery').prop('hidden',false);document.body.dataset.studentReady='true';U.restoreReturn('home');
