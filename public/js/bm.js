@@ -153,6 +153,32 @@ $(async function () {
     [...claim.decisions].filter(action => decisionsAllowed.includes(action)).sort((a, b) => actionRank(a, claim) - actionRank(b, claim)).forEach(action => actions.append(actionButton(action,{kind:'claim',id:claim.claim_id,revision:claim.revision,record:claim})));
     if (claim.handover_id && handoversAvailable) actions.append($('<button>').addClass('btn btn-primary').attr('type','button').text('Open pickup').on('click', () => openRecord('handover', claim.handover_id)));
     if (!claim.decisions.length) box.append($('<p>').addClass('bm-locked-note').text(claim.claim_status === 'APPROVED' ? 'Ownership is approved. Continue to the pickup to arrange it or see the return record.' : claim.claim_status === 'WITHDRAWN' ? 'The claimant withdrew this claim. They may send a new one while the item is available.' : claim.claim_status === 'REJECTED' ? 'This claim was rejected. A rejection is final for this item.' : 'This decision is saved.'));
+    if (actions.children().length) box.append(actions);
+    return box;
+  }
+  function approvedSuccessDetail(info, nextClaim) {
+    const itemTitle = info.claim?.item?.title || info.claim?.title || 'Claim #' + info.claimId;
+    const claimant = info.claim?.claimant_name || 'the claimant';
+    const canSchedule = Boolean(info.handoverId && handoversAvailable);
+    const box = $('<article>').addClass('bm-decision-done').attr('data-approved-claim-id', info.claimId);
+    box.append(recordHeading(itemTitle, $('<div>').addClass('chips').append(U.stateChip('APPROVED', 'Approved'), U.demoChip(itemTitle))));
+    box.append($('<p>').addClass('bm-decision-done-copy').text(canSchedule
+      ? 'Ownership verified for ' + claimant + '. A pickup record has been created — schedule a time now or move on to the next claim.'
+      : 'Ownership verified for ' + claimant + '.'));
+    const actions = $('<div>').addClass('bm-decision-done-actions');
+    if (canSchedule) {
+      actions.append($('<a>').addClass('btn btn-primary').attr('href', app.base + 'admin.html?tab=handover&handover=' + encodeURIComponent(info.handoverId)).text('Schedule pickup now \u2192').on('click', event => {
+        event.preventDefault(); openRecord('handover', info.handoverId);
+      }));
+    }
+    if (nextClaim) {
+      actions.append($('<button>').addClass('btn btn-outline').attr('type', 'button').text('Review next claim').on('click', async () => {
+        if (saving) return;
+        selected = String(nextClaim.claim_id); pinned = false; $('#bm-selection-note').prop('hidden', true);
+        setView('detail'); await loadDetail(true);
+      }));
+    }
+    actions.append($('<button>').addClass('text-button').attr('type', 'button').text('View approved claim').on('click', () => openRecord('claims', info.claimId)));
     return box.append(actions);
   }
   function reportDetail(report) {
@@ -171,7 +197,8 @@ $(async function () {
     }
     actions.append($('<a>').addClass('btn btn-outline').attr('href',U.itemUrl(report.item_id)).text('Public detail'));
     const list = $('<ol>'); report.history.forEach(event => list.append($('<li>').append($('<strong>').text(event.status), $('<p>').text(U.date(event.at,true) + (event.note ? ' · ' + event.note : '')))));
-    return box.append(actions,$('<section>').addClass('bm-audit').append($('<h3>').text('Status history'),list));
+    if (actions.children().length) box.append(actions);
+    return box.append($('<section>').addClass('bm-audit').append($('<h3>').text('Status history'),list));
   }
   function localInput(value) {
     if (!value) return '';
@@ -257,7 +284,7 @@ $(async function () {
     setView('queue'); $('#bm-selection-note').prop('hidden',true); $('#bm-detail-content').empty().append(emptyDetail());
     $('.bm-queue-card').prop('disabled',true); $('#bm-loading').prop('hidden',false); syncUrl();
   }
-  async function loadQueue(next = page, keepFeedback = false) {
+  async function loadQueue(next = page, keepFeedback = false, options = null) {
     page = next; const sequence = ++request;
     $('#bm-loading').prop('hidden',false); $('#bm-retry').prop('hidden',true); if (!keepFeedback) $('#bm-feedback').prop('hidden',true);
     try {
@@ -266,10 +293,15 @@ $(async function () {
       const data = tab === 'reports' && photoData ? photoData : tab === 'handover' ? await get('handovers.php',query) : await get('staff.php',{...query,resource:tab});
       if (sequence !== request) return;
       // A remembered page past the end (records were decided meanwhile) falls back to the last page.
-      if (data.total && page > data.pages) return loadQueue(data.pages, keepFeedback);
+      if (data.total && page > data.pages) return loadQueue(data.pages, keepFeedback, options);
       const records = tab === 'claims' ? data.claims : tab === 'reports' ? data.reports : data.handovers;
-      if (!pinned && !records.some(record => String(record[idKey()]) === selected)) selected = records.length ? String(records[0][idKey()]) : null;
-      const outside = Boolean(selected) && !records.some(record => String(record[idKey()]) === selected);
+      if (options?.approved) {
+        selected = null; pinned = false;
+      } else if (!pinned && !records.some(record => String(record[idKey()]) === selected)) {
+        const pick = options?.skipId ? (records.find(record => String(record[idKey()]) !== options.skipId) || records[0]) : records[0];
+        selected = pick ? String(pick[idKey()]) : null;
+      }
+      const outside = !options?.approved && Boolean(selected) && !records.some(record => String(record[idKey()]) === selected);
       $('#bm-selection-note').text(mobile() ? 'This linked or saved record is not in the current list. Back to queue returns to that list.' : 'This linked or saved record is not in the current list. Choose a card to return to it.').prop('hidden',!outside);
       const box = $('#bm-queue-list').empty(); $('#queue-count').text(tab === 'reports' && photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
       records.forEach(record => {
@@ -292,7 +324,16 @@ $(async function () {
       const pager = $('#bm-pager').empty();
       if (data.pages > 1) pager.append($('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',page <= 1).text('Previous').on('click',() => { resetSelection(); loadQueue(page - 1); }),$('<span>').text(page + ' / ' + data.pages),$('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',page >= data.pages).text('Next').on('click',() => { resetSelection(); loadQueue(page + 1); }));
       // Remove the queue loading row before focus calculates its final scroll position.
-      syncUrl(); $('#bm-loading').prop('hidden',true); await loadDetail(initialFocus); initialFocus = false;
+      syncUrl(); $('#bm-loading').prop('hidden',true);
+      if (options?.approved) {
+        current = null;
+        $('#bm-detail-content').empty().append(approvedSuccessDetail(options.approved, records[0] || null));
+        setView('detail');
+        if (!mobile()) placeDetail(true);
+      } else {
+        await loadDetail(initialFocus);
+      }
+      initialFocus = false;
       if (sequence !== request) return;
       $('#bm-loading').prop('hidden',true); document.body.dataset.ready = 'true';
     } catch (e) { if (sequence === request) error(e); }
@@ -455,12 +496,26 @@ $(async function () {
     $('#operation-submit').text('Saving…');
     try {
       const result = await app.request(endpoint,values);
-      drafts.delete(draftKey(operation));
+      const doneOp = operation;
+      drafts.delete(draftKey(doneOp));
       document.querySelector('#operation-dialog').close();
-      next = action === 'approved' && result.handover_id && handoversAvailable ? $('<button>').addClass('text-button').attr('type','button').prop('disabled',true).text('Schedule pickup now').on('click',() => openRecord('handover', result.handover_id)) : null;
-      // A released pickup no longer exists, so show the closed claim instead.
-      if (action === 'release') await openRecord('claims', operation.record.claim_id, true);
-      else { pinned = true; await loadQueue(page,true); }
+      const archivedStatus = action === 'status' && terminalStatuses.includes(values.status) && $('#bm-state').val() !== 'all';
+      if (action === 'approved') {
+        pinned = false; selected = null;
+        await loadQueue(page, true, {approved:{claim:doneOp.record, claimId:String(doneOp.id), handoverId:result.handover_id ? String(result.handover_id) : null}});
+      } else if (['rejected','complete','release'].includes(action) || archivedStatus) {
+        // Keep Release pickup on Pickups and advance to the next active card with a link to view the archived record.
+        const viewTarget = action === 'release' ? ['claims', doneOp.record.claim_id, 'View closed claim']
+          : action === 'rejected' ? ['claims', doneOp.id, 'View rejected claim']
+          : action === 'complete' ? ['handover', doneOp.id, 'View returned record']
+          : ['reports', doneOp.id, 'View archived report'];
+        next = $('<button>').addClass('text-button').attr('type','button').prop('disabled',true).text(viewTarget[2]).on('click',() => openRecord(viewTarget[0], viewTarget[1]));
+        pinned = false; selected = null;
+        if (mobile()) setView('queue');
+        await loadQueue(page, true, {skipId:String(doneOp.id)});
+      } else {
+        pinned = true; await loadQueue(page,true);
+      }
       feedback(done[action],true,next);
       await shell.refreshUnread();
     } catch (e) {

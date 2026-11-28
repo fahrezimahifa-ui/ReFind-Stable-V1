@@ -111,7 +111,13 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 /* Phones stack the decisions; a sticky stack would cover too much of the record. */
 @media(max-width:679px){.bm-detail-actions{position:static;box-shadow:none}}
 /* A bar holds at most two buttons. Further authorised operations sit beside them as text buttons. */
+.bm-detail-actions:empty{display:none}
 .bm-detail-actions .text-button{flex:0 0 auto;padding:8px 10px;border-radius:var(--radius-control)}
+.bm-decision-done{display:flex;flex-direction:column;gap:var(--space-3)}
+.bm-decision-done-copy{margin:0;color:var(--value);font-size:15px;line-height:1.5;max-width:none}
+.bm-decision-done-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bm-decision-done-actions .text-button{padding:8px 10px}
+@media(max-width:679px){.bm-decision-done-actions .btn{width:100%}}
 @media(min-width:1100px){
   /* The tabs fill the queue column exactly, so the search panel lines up with the detail panel below it. */
   .bm-main{--bm-queue-width:320px;display:grid;grid-template-columns:var(--bm-queue-width) minmax(0,1fr);column-gap:22px;align-items:center}
