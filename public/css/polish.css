@@ -766,3 +766,23 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .bm-photo-fallback[hidden]{display:none}
 @media(min-width:1100px){.bm-main>.photo-search-notice{margin:12px 0 0}}
 @media(max-width:767px){.photo-search-toggle button{min-height:40px}}
+/* Walkthrough fixes batch 3 (UX-31): BM tab count badges (amber when pickups are overdue), Reports All/Found/Lost filter, and Resubmitted badge. */
+#bm-tabs .type-tab{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.bm-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border:1px solid var(--line);border-radius:999px;background:var(--primary-soft);color:var(--navy);font-size:12px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.bm-tab-badge[hidden]{display:none}
+#bm-tabs .type-tab.active .bm-tab-badge{background:var(--panel);border-color:var(--primary);color:var(--navy)}
+.bm-tab-badge.is-overdue,#bm-tabs .type-tab.active .bm-tab-badge.is-overdue{background:var(--warning-bg);border-color:var(--warning-line);color:var(--warning)}
+.bm-type-filter{display:inline-flex;flex:none;overflow:hidden;min-height:48px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--glass-control)}
+.bm-type-filter[hidden]{display:none}
+.bm-type-btn{min-height:46px;padding:0 12px;border:0;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.bm-type-btn+.bm-type-btn{border-left:1px solid var(--line)}
+.bm-type-btn:hover,.bm-type-btn.active{background:var(--primary-soft);color:var(--navy)}
+.bm-type-btn.active{font-weight:700}
+.bm-type-btn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media(max-width:767px){
+  .bm-type-filter{display:grid;flex:1 1 100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bm-type-btn{min-width:0;padding:0 8px}
+}
+.bm-card-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.bm-resubmitted-badge{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--info-line);border-radius:var(--radius-status);background:var(--info-bg);color:var(--info);font-size:12px;font-weight:700;line-height:1.2}
+:root[data-theme="dark"] .bm-queue-card.selected .bm-resubmitted-badge,:root[data-theme="dark"] .bm-queue-card:hover .bm-resubmitted-badge{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32);color:#d7e6ff}

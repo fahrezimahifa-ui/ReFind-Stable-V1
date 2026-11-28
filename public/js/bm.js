@@ -7,8 +7,8 @@ $(async function () {
   let tab = tabsAvailable.includes(params.get('tab')) ? params.get('tab') : 'claims';
   let selected = params.get(tab === 'claims' ? 'claim' : tab === 'reports' ? 'report' : 'handover') || null;
   let pinned = Boolean(selected), initialFocus = Boolean(selected), current = null, page = 1;
-  let request = 0, detailRequest = 0, saving = false, operation = null, refs, trigger = null, timer;
-  let photo = null, photoData = null; // Reports-tab photo search (round 5)
+  let request = 0, detailRequest = 0, countRequest = 0, countsLoaded = false, saving = false, operation = null, refs, trigger = null, timer;
+  let photo = null, photoData = null, reportType = ''; // Reports-tab photo search (round 5) & type filter (UX-31)
   const drafts = new Map();
   const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel appointment', complete:'Confirm item returned', release:'Release pickup'};
   const done = {approved:'Claim approved.', rejected:'Claim rejected.', need_more_info:'More information requested from the claimant.', status:'Report status updated.', schedule:'Pickup scheduled.', reschedule:'Pickup rescheduled.', cancel_schedule:'Appointment cancelled. Ownership stays approved.', complete:'Item return confirmed.', release:'Pickup released. The report and any linked Lost report are available again.'};
@@ -66,11 +66,51 @@ $(async function () {
   }
   const emptyDetail = (title = 'Choose a record', message = claimsReadOnly ? 'Select a claim to see its details.' : 'Select a card to see its details and next steps.') => U.empty(title, message);
   function setView(view) { $('.bm-layout').attr('data-mobile-view', view); }
+  function syncReportType() {
+    $('#bm-report-type').prop('hidden', tab !== 'reports' || Boolean(photo?.active()));
+    $('[data-bm-report-type]').each(function () {
+      const active = ($(this).attr('data-bm-report-type') || '') === reportType;
+      $(this).toggleClass('active', active).attr('aria-pressed', String(active));
+    });
+  }
+  function applyTabCount(selector, count, noun, overdue = 0) {
+    const badge = $(selector);
+    if (!badge.length || count === null || count === undefined || Number.isNaN(Number(count))) return;
+    const n = Number(count), late = Number(overdue || 0);
+    badge.empty().append(document.createTextNode(String(n)));
+    if (late > 0) badge.append($('<span>').addClass('visually-hidden').text(', ' + late + ' overdue'));
+    badge.toggleClass('is-overdue', late > 0).attr('title', late > 0 ? U.plural(n, 'active ' + noun) + ' (' + late + ' overdue)' : U.plural(n, 'active ' + noun)).prop('hidden', false);
+  }
+  async function refreshTabCounts(hint = null) {
+    const seq = ++countRequest;
+    const haveClaims = hint?.claimsCounts != null;
+    const haveHandovers = hint?.handoverActive != null;
+    if (haveClaims) {
+      const c = hint.claimsCounts;
+      applyTabCount('#bm-count-claims', Number(c.PENDING || 0) + Number(c.NEED_MORE_INFO || 0), 'claim');
+    }
+    if (haveHandovers && handoversAvailable) {
+      applyTabCount('#bm-count-handover', hint.handoverActive.total, 'pickup', (hint.handoverActive.handovers || []).filter(U.pickupPastDue).length);
+    }
+    const jobs = [];
+    if (!haveClaims) jobs.push(get('staff.php', {resource:'claims', status:'active', limit:1}).then(d => {
+      if (seq !== countRequest) return;
+      const c = d.counts || {};
+      applyTabCount('#bm-count-claims', d.counts ? Number(c.PENDING || 0) + Number(c.NEED_MORE_INFO || 0) : d.total, 'claim');
+    }).catch(() => {}));
+    if (!haveHandovers && handoversAvailable) jobs.push(get('handovers.php', {status:'active', limit:48}).then(d => {
+      if (seq !== countRequest) return;
+      applyTabCount('#bm-count-handover', d.total, 'pickup', (d.handovers || []).filter(U.pickupPastDue).length);
+    }).catch(() => {}));
+    if (jobs.length) await Promise.all(jobs);
+    if (seq === countRequest) countsLoaded = true;
+  }
   function syncUrl() {
     const query = {tab};
     // Search, filter and page live in the URL too, so a reload or a return from a report's public page keeps the queue.
     const q = $('#bm-search').val().trim(), status = $('#bm-state').val(), defaultStatus = $('#bm-state option').first().val();
     if (q) query.q = q;
+    if (tab === 'reports' && reportType) query.type = reportType;
     if (status && status !== defaultStatus) query.status = status;
     if (page > 1) query.page = page;
     // On phones an auto-selected record stays out of the URL until it is actually opened.
@@ -91,6 +131,7 @@ $(async function () {
     $('#queue-title').text(tab === 'claims' ? 'Claims' : tab === 'reports' ? 'Reports' : 'Pickups');
     $('#bm-search').attr('placeholder', tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or area');
     $('[data-bm-tab]').each(function () { const active = $(this).attr('data-bm-tab') === tab; $(this).toggleClass('active', active).attr('aria-pressed', String(active)); });
+    syncReportType();
   }
   // A labelled row of photo thumbnails; each opens large. Public photos pass U.thumbUrl so the row loads card-sized copies.
   function evidence(urls, title, thumb = src => src, emptyText = 'No supporting images provided.') {
@@ -131,7 +172,7 @@ $(async function () {
   async function openRecord(nextTab, id, afterSave = false) {
     if (!tabsAvailable.includes(nextTab) || saving && !afterSave) return;
     clearTimeout(timer); ++request; ++detailRequest;
-    tab = nextTab; selected = String(id); pinned = true; initialFocus = true; page = 1; current = null;
+    tab = nextTab; selected = String(id); pinned = true; initialFocus = true; page = 1; current = null; reportType = '';
     $('#bm-search').val(''); switchState(); setView('detail'); syncUrl(); await loadQueue(1, true);
   }
   const heading = title => $('<h2>').attr('title', title).text(U.titleParts(title).display);
@@ -289,11 +330,21 @@ $(async function () {
     $('#bm-loading').prop('hidden',false); $('#bm-retry').prop('hidden',true); if (!keepFeedback) $('#bm-feedback').prop('hidden',true);
     try {
       const query = {q:$('#bm-search').val().trim(),status:$('#bm-state').val(),page,limit:24};
+      if (tab === 'reports' && reportType) query.type = reportType;
       // Photo search (round 5): ranked matches replace the queue page while the photo pill is active.
       const data = tab === 'reports' && photoData ? photoData : tab === 'handover' ? await get('handovers.php',query) : await get('staff.php',{...query,resource:tab});
       if (sequence !== request) return;
       // A remembered page past the end (records were decided meanwhile) falls back to the last page.
       if (data.total && page > data.pages) return loadQueue(data.pages, keepFeedback, options);
+      const countHint = {
+        claimsCounts: tab === 'claims' && data.counts ? data.counts : null,
+        handoverActive: tab === 'handover' && query.status === 'active' && !query.q && data.pages === 1 ? data : null,
+      };
+      if (!countsLoaded || options?.refreshCounts) await refreshTabCounts(countHint);
+      else {
+        if (countHint.claimsCounts) applyTabCount('#bm-count-claims', Number(countHint.claimsCounts.PENDING || 0) + Number(countHint.claimsCounts.NEED_MORE_INFO || 0), 'claim');
+        if (countHint.handoverActive && handoversAvailable) applyTabCount('#bm-count-handover', countHint.handoverActive.total, 'pickup', (countHint.handoverActive.handovers || []).filter(U.pickupPastDue).length);
+      }
       const records = tab === 'claims' ? data.claims : tab === 'reports' ? data.reports : data.handovers;
       if (options?.approved) {
         selected = null; pinned = false;
@@ -310,7 +361,9 @@ $(async function () {
         const detail = tab === 'claims' ? record.claimant_name + ' · ' + U.plural(record.proof_count, 'supporting image') : tab === 'reports' ? (record.item_type === 'LOST' ? 'Lost · ' : 'Found · ') + U.locationText(record) : record.claimant_name + ' · ' + (code === 'COMPLETED' ? 'Returned' : record.scheduled_at ? U.date(record.scheduled_at,true) : 'Not scheduled yet');
         const summary=$('<p>').text(detail);
         if(tab!=='reports'){const extra=tab==='claims'?U.plural(record.proof_count,'supporting image'):code==='COMPLETED'?'Returned':record.scheduled_at?U.date(record.scheduled_at,true):'Not scheduled yet';summary.empty().addClass('bm-queue-person').append(shell.identity(record.claimant_name,record.claimant_avatar_url),$('<span>').text(extra));}
-        const parts = [U.stateChip(code,label),tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
+        const resubmitted = tab === 'claims' && code === 'PENDING' && Boolean(record.created_at && record.updated_at && new Date(record.updated_at).getTime() > new Date(record.created_at).getTime());
+        const head = resubmitted ? $('<span>').addClass('bm-card-badges').append(U.stateChip(code,label), $('<span>').addClass('bm-resubmitted-badge').text('Resubmitted')) : U.stateChip(code,label);
+        const parts = [head,tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
         // Photo matches: the matched photo as a thumbnail and the similarity label beside the status chip.
         const content = record.match_label ? [$('<img>').addClass('bm-photo-thumb').attr({src:U.thumbUrl(record.photos[0]),alt:'',loading:'lazy',width:64,height:64}),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
         box.append($('<button>').addClass('bm-queue-card').toggleClass('selected',id === selected).toggleClass('has-photo',Boolean(record.match_label)).attr({type:'button','data-record-id':id,'aria-pressed':String(id === selected)}).append(...content).on('click',async function () {
@@ -502,7 +555,7 @@ $(async function () {
       const archivedStatus = action === 'status' && terminalStatuses.includes(values.status) && $('#bm-state').val() !== 'all';
       if (action === 'approved') {
         pinned = false; selected = null;
-        await loadQueue(page, true, {approved:{claim:doneOp.record, claimId:String(doneOp.id), handoverId:result.handover_id ? String(result.handover_id) : null}});
+        await loadQueue(page, true, {refreshCounts:true, approved:{claim:doneOp.record, claimId:String(doneOp.id), handoverId:result.handover_id ? String(result.handover_id) : null}});
       } else if (['rejected','complete','release'].includes(action) || archivedStatus) {
         // Keep Release pickup on Pickups and advance to the next active card with a link to view the archived record.
         const viewTarget = action === 'release' ? ['claims', doneOp.record.claim_id, 'View closed claim']
@@ -512,9 +565,9 @@ $(async function () {
         next = $('<button>').addClass('text-button').attr('type','button').prop('disabled',true).text(viewTarget[2]).on('click',() => openRecord(viewTarget[0], viewTarget[1]));
         pinned = false; selected = null;
         if (mobile()) setView('queue');
-        await loadQueue(page, true, {skipId:String(doneOp.id)});
+        await loadQueue(page, true, {refreshCounts:true, skipId:String(doneOp.id)});
       } else {
-        pinned = true; await loadQueue(page,true);
+        pinned = true; await loadQueue(page,true,{refreshCounts:true});
       }
       feedback(done[action],true,next);
       await shell.refreshUnread();
@@ -545,6 +598,8 @@ $(async function () {
     if (handoversAvailable || reportsAvailable) {
       refs = await app.request('references.php'); U.fillSelect('#operation-location',refs.locations,'Select pickup campus area');
     }
+    const savedType = (params.get('type') || '').toUpperCase();
+    if (tab === 'reports' && ['FOUND','LOST'].includes(savedType)) reportType = savedType;
     setView(selected ? 'detail' : 'queue'); switchState();
     const savedStatus = params.get('status'), savedPage = Number(params.get('page'));
     if (savedStatus && $('#bm-state option').toArray().some(option => option.value === savedStatus)) $('#bm-state').val(savedStatus);
@@ -557,18 +612,19 @@ $(async function () {
     const photoFallback = $('<p>').addClass('bm-photo-fallback').attr('role','status').text('Showing all reports').prop('hidden',true).insertBefore('#bm-queue-list');
     const notice = text => photoNotice.text(text || '').prop('hidden',!text);
     let photoMode = false, savedWords = '';
-    function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } }
+    function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } syncReportType(); }
     if (state.visual_staff_enabled === true && reportsAvailable) photo = new PhotoSearch({field:$('#bm-search').closest('.search-field'),container:'.bm-filters',endpoint:'staff-visual-search.php',
       toggle:{label:'Reports to compare',options:[['LOST','Lost reports'],['','All reports']],value:'LOST'},
       fields:() => ({type:photo.toggleValue,status:$('#bm-state').val()}),
-      onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); photoFallback.prop('hidden',true); resetSelection(); },
+      onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); photoFallback.prop('hidden',true); syncReportType(); resetSelection(); },
       onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; photoFallback.prop('hidden',r.state !== 'no_match'); if (!photoData) notice(r.state === 'no_match' ? 'No close photo matches. Try cropping closer to the item or adding another angle.' : 'Photo search is not ready yet: report photos are still being prepared.'); pinned = false; selected = null; loadQueue(1); },
       onError:e => { photoData = null; photoFallback.prop('hidden',true); notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
       onClear:restore => { endPhoto(restore); resetSelection(); loadQueue(1); }});
     photo?.setAvailable(tab === 'reports');
     $('#bm-search').on('input',() => { if (saving) return; clearTimeout(timer); if (photo?.active()) { photo.clear(false); return; } resetSelection(); timer = setTimeout(() => loadQueue(1),200); });
     $('#bm-state').on('change',() => { if (saving) return; clearTimeout(timer); if (photo?.active() && tab === 'reports') { photo.search(); return; } resetSelection(); loadQueue(1); });
-    $('[data-bm-tab]').on('click',async function () { if (saving) return; clearTimeout(timer); resetSelection(); tab = $(this).attr('data-bm-tab'); page = 1; endPhoto(false); photo?.setAvailable(tab === 'reports'); $('#bm-search').val(''); switchState(); syncUrl(); await loadQueue(1); });
+    $('[data-bm-report-type]').on('click',function () { if (saving) return; const nextType = $(this).attr('data-bm-report-type') || ''; if (nextType === reportType) return; clearTimeout(timer); reportType = nextType; syncReportType(); resetSelection(); loadQueue(1); });
+    $('[data-bm-tab]').on('click',async function () { if (saving) return; clearTimeout(timer); resetSelection(); tab = $(this).attr('data-bm-tab'); reportType = ''; page = 1; endPhoto(false); photo?.setAvailable(tab === 'reports'); $('#bm-search').val(''); switchState(); syncUrl(); await loadQueue(1); });
     $('#bm-retry').on('click',() => loadQueue(page)); U.trackReturn('admin', 'Back to Review Queue'); await loadQueue();
     U.restoreReturn('admin');
     // A decision note typed before the session ended comes back in its dialog.
