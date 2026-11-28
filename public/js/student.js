@@ -9,11 +9,13 @@ $(async function(){
   const notificationPage=validPage(params.get('notification_page'));
   const notificationId=validId(params.get('notification'))?params.get('notification'):null;
   const notificationFilter=params.get('notification_filter')==='unread'?'unread':'';
-  // Without a Notifications origin, Back returns to the list this tab came from (its page, filters and scroll), else Explore.
+  // Without a Notifications origin, Back returns to a parent item in this tab if stacked, else the list this tab came from, else Explore.
   const listReturn=page==='item'&&!fromNotifications?U.returnTarget():null;
-  const backHref=fromNotifications?app.base+'notifications.html?'+new URLSearchParams({...(notificationFilter?{filter:notificationFilter}:{}),page:notificationPage,...(notificationId?{notification:notificationId}:{})}):listReturn?listReturn.url:app.base+'browse.html';
-  const backLabel=fromNotifications?'Back to Notifications':listReturn?listReturn.label:'Back to Explore';
-  if(page==='item')$('#item-back').attr('href',backHref).on('click',()=>{if(listReturn)U.markReturn();}).find('span').text(backLabel);
+  const itemReturn=page==='item'&&!fromNotifications?U.peekItemReturn():null;
+  const itemOriginKey=fromNotifications?'notifications':itemReturn?.originKey||listReturn?.key||'browse';
+  const backHref=fromNotifications?app.base+'notifications.html?'+new URLSearchParams({...(notificationFilter?{filter:notificationFilter}:{}),page:notificationPage,...(notificationId?{notification:notificationId}:{})}):itemReturn?itemReturn.url:listReturn?listReturn.url:app.base+'browse.html';
+  const backLabel=fromNotifications?'Back to Notifications':itemReturn?itemReturn.label:listReturn?listReturn.label:'Back to Explore';
+  if(page==='item')$('#item-back').attr('href',backHref).on('click',()=>{if(itemReturn)U.popItemReturn();else if(listReturn)U.markReturn();}).find('span').text(backLabel);
   // First load shows skeleton cards in an empty results grid; later loads keep the current cards (dimmed, aria-busy)
   // until the new ones arrive. Either way the status text stays for screen readers only, so nothing is pushed down.
   function loading(value){const note=$('#page-loading').prop('hidden',!value),grid=note.nextAll('.discovery-grid').first();$('.skeleton-card').remove();note.removeClass('has-skeleton');grid.removeAttr('aria-busy');if(value&&grid.length){if(!grid.children().length)grid.append(U.skeleton(innerWidth>=1280?8:innerWidth>=680?6:2));else grid.attr('aria-busy','true');note.addClass('has-skeleton');}}
@@ -97,7 +99,7 @@ $(async function(){
   const actorNames={you:'You',building_management:'Building Management',reporter:'Reporter',student:'A student',system:'ReFind'};
   const stepOf=code=>Math.max(0,journeySteps.findIndex(step=>step.codes.includes(code)));
   function relativeTime(value){const seconds=(new Date(value)-Date.now())/1000,format=new Intl.RelativeTimeFormat('en',{numeric:'auto'});if(Math.abs(seconds)<45)return 'Just now';for(const [limit,unit,size] of [[3600,'minute',60],[86400,'hour',3600],[604800,'day',86400],[2629800,'week',604800],[31557600,'month',2629800]])if(Math.abs(seconds)<limit)return format.format(Math.round(seconds/size),unit).replace(/^./,c=>c.toUpperCase());return format.format(Math.round(seconds/31557600),'year').replace(/^./,c=>c.toUpperCase());}
-  function renderJourney(item,linkedClaim=null){
+  function renderJourney(item,linkedClaim=null,ownSuggestedFound=null){
     const current=stepOf(item.status_code),closed=item.status_code==='UNCLAIMED_CLOSED',visited=new Set([0,...item.history.map(event=>stepOf(event.status_code))]);
     const steps=$('#item-journey').empty();
     journeySteps.forEach((step,index)=>{
@@ -107,7 +109,7 @@ $(async function(){
       if(state==='current')entry.attr('aria-current','step').append($('<span>').addClass('journey-now').attr('aria-hidden','true').text('Now'));
       steps.append(entry);
     });
-    const step=journeyNext(item,linkedClaim);
+    const step=journeyNext(item,linkedClaim,ownSuggestedFound);
     $('#journey-note').text(step?.text||'').prop('hidden',!step);
     if(step?.href)$('#journey-note').append(' ',$('<a>').addClass('text-link').attr('href',step.href).text(step.label));
     const log=$('#item-history').empty();
@@ -117,7 +119,7 @@ $(async function(){
     if(!item.history.length)log.append($('<li>').addClass('history-entry').text('No history events recorded.'));
   }
   // One plain next step for the current status, written for whoever is viewing (reporter, claimant or other student).
-  function journeyNext(item,linkedClaim=null){
+  function journeyNext(item,linkedClaim=null,ownSuggestedFound=null){
     const own=String(item.reporter_user_id)===String(app.state.user?.id),lost=item.item_type==='LOST',claim=item.own_claim?.claim_status,readOnly=document.body.dataset.claimsReadOnly==='true';
     if(own&&lost&&linkedClaim&&!['RESOLVED','UNCLAIMED_CLOSED'].includes(item.status_code)){
       const needsInfo=linkedClaim.claim_status==='NEED_MORE_INFO',approved=linkedClaim.claim_status==='APPROVED';
@@ -127,7 +129,7 @@ $(async function(){
         label:needsInfo&&!readOnly?'Answer Building Management’s question':'Follow my claim'
       };
     }
-    const invite=item.can_claim&&!readOnly?'If this is yours, choose “I think this is mine” to send private ownership details.':item.can_report_found?'If you found this item, choose “I found this item” to report it.':'';
+    const invite=item.can_claim&&!readOnly?'If this is yours, choose “I think this is mine” to send private ownership details.':item.can_report_found&&!ownSuggestedFound?'If you found this item, choose “I found this item” to report it.':'';
     switch(item.status_code){
       case 'OPEN':return own?{text:lost?'No possible matches yet. ReFind notifies you when a similar Found report is added.':'ReFind suggests this report to students with similar Lost reports. Building Management verifies any claim before the item is returned.'}:invite?{text:invite}:null;
       case 'UNDER_REVIEW':return {text:'Building Management is reviewing this report.'};
@@ -143,11 +145,15 @@ $(async function(){
   async function itemDetail(){
     const id=params.get('id');let item,photoIndex=0;
     if(!validId(id)){showMissing();return;}
+    const shortBackTitle=t=>{const chars=Array.from(String(t||'').trim());return chars.length>36?chars.slice(0,35).join('').trimEnd()+'…':chars.join('');};
     function showPhoto(){const photo=item.photos[photoIndex],image=$('#gallery-image');if(photo&&image.attr('src')!==photo)U.fadeImage(image.off('load error'));image.attr({src:photo||'',alt:item.title}).prop('hidden',!photo);$('#gallery-empty').prop('hidden',!!photo);$('#gallery-open').prop('disabled',!photo);$('#gallery-thumbs button').attr('aria-pressed','false').eq(photoIndex).attr('aria-pressed','true');}
     async function load(){clearPage();loading(true);try{item=(await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
       $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
       const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true',staffReportsUnavailable=document.body.dataset.staffReportsUnavailable==='true';
       const isReporter=String(item.reporter_user_id)===String(app.state.user?.id);
+      const ownSuggestedFound=!isReporter&&item.item_type==='LOST'&&app.state.user?.role==='STUDENT'
+        ?(item.matches||[]).find(m=>m.item_type==='FOUND'&&String(m.reporter_user_id)===String(app.state.user.id))||null
+        :null;
       let linkedClaim=null;
       if(app.state.user?.role==='STUDENT'&&isReporter&&item.item_type==='LOST'&&(!item.can_edit||item.status_code==='HANDOVER'||item.matched_item_id)){
         const ownClaims=await fetchOwnClaims().catch(()=>[]);
@@ -158,7 +164,14 @@ $(async function(){
       }
       const actions=$('#item-actions').empty(),notice=$('#item-notice').prop('hidden',true).empty(),note=text=>notice.append($('<p>').text(text)).prop('hidden',false);
       if(item.can_claim&&!claimsReadOnly)actions.append($('<a>').addClass('btn btn-primary').attr('href',U.claimUrl(id)).text(item.own_claim?'Update my claim':'I think this is mine'));
-      if(item.can_report_found)actions.append(U.navAction('I found this item',app.base+'report.html?type=found&from='+encodeURIComponent(id)));
+      if(item.can_report_found){
+        if(ownSuggestedFound){
+          notice.append($('<p>').append('Your Found report ',$('<strong>').text('“'+U.titleParts(ownSuggestedFound.title).display+'”'),' is already listed as a possible match — Building Management verifies claims.')).prop('hidden',false);
+          actions.append(U.navAction('Report a different found item',app.base+'report.html?type=found&from='+encodeURIComponent(id)));
+        }else{
+          actions.append(U.navAction('I found this item',app.base+'report.html?type=found&from='+encodeURIComponent(id)));
+        }
+      }
       // The notice is built from parts so a linked pair never hides the claimant's own claim status.
       if(item.own_claim){const own=item.own_claim;notice.append($('<p>').append($('<span>').addClass('note-label').text('Your claim:'),' '+U.claimNames[own.claim_status]+(own.review_note?' · '+own.review_note:''))).prop('hidden',false);if(own.claim_status==='REJECTED')note('A rejected claim is final for this item.');if(own.claim_status==='APPROVED'&&!handoversUnavailable)note('Your pickup details are in My Activity.');actions.append($('<a>').addClass('btn btn-outline').attr('href',U.claimDetailUrl(own.claim_id)).text('Follow my claim'));}
       // A Found report does not prove where the item is now; only the verified owner receives pickup details.
@@ -182,8 +195,9 @@ $(async function(){
       if(!staffReportsUnavailable&&app.state.user?.role==='BUILDING_MANAGEMENT')actions.append(U.navAction('Open in Review Queue',app.base+'admin.html?tab=reports&report='+encodeURIComponent(id)));
       if(item.matched_item_id){notice.append($('<p>').text('Linked to a verified matching report.'),U.navAction('Open linked report',U.itemUrl(item.matched_item_id))).prop('hidden',false);}
       if(['RESOLVED','UNCLAIMED_CLOSED'].includes(item.status_code))note('This report is read-only and no longer receives claims.');
-      renderJourney(item,linkedClaim);
+      renderJourney(item,linkedClaim,ownSuggestedFound);
       $('#match-section')[String(item.reporter_user_id)===String(app.state.user?.id)&&item.item_type==='LOST'&&item.matches.length?'insertBefore':'insertAfter']('.journey-section').prop('hidden',!item.matches.length);$('#item-matches').empty();const sameScore=new Set(item.matches.map(match=>match.match_score)).size<=1;item.matches.forEach(match=>$('#item-matches').append(U.card(match,{showScore:!sameScore})));$('#item-content').prop('hidden',false);loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
+    $('#item-matches,#item-notice').off('click.itemreturn').on('click.itemreturn','a[href*="item.html"]',()=>{if(item)U.pushItemReturn('Back to '+shortBackTitle(U.titleParts(item.title).display),itemOriginKey);});
     $('#gallery-open').on('click',function(){if(!item?.photos.length)return;dialogTrigger=this;$('#enlarged-photo').attr({src:item.photos[photoIndex],alt:item.title});document.querySelector('#photo-dialog').showModal();});bindRetry(load);await load();
   }
   async function reportForm(){
@@ -784,6 +798,7 @@ $(async function(){
     bindRetry(load);U.trackReturn('my-reports','Back to My Activity');await load();U.restoreReturn('my-reports');
   }
   async function notifications(){
+    U.clearItemStack();
     let currentPage=validPage(params.get('page')),restore=validId(params.get('notification'))?params.get('notification'):null,filter=params.get('filter')==='unread'?'unread':'';
     const readOnly=document.body.dataset.notificationsReadOnly==='true'; // Phase 7: read-marking is a separate, unapproved write
     async function load(next=currentPage){currentPage=next;clearPage();loading(true);tabState('[data-note-filter]','data-note-filter',filter);

@@ -51,17 +51,24 @@ window.StudentUI=(()=>{
   function showFlash(){let message=null;try{message=sessionStorage.getItem('refind-flash');sessionStorage.removeItem('refind-flash');}catch{}if(message)notify(message);}
   // Return navigation: a list page remembers, in this tab only, its exact URL, scroll position and the record that was
   // opened, so a detail page's Back link and the browser Back button return to the same place in the same list.
-  const RETURN_KEY='refind-return',KEEP_FOR=7200000,RECORD_ATTRS=['data-item-id','data-claim-id','data-record-id'];
+  const RETURN_KEY='refind-return',ITEM_STACK_KEY='refind-item-stack',KEEP_FOR=7200000,RECORD_ATTRS=['data-item-id','data-claim-id','data-record-id'];
   const here=()=>location.pathname+location.search;
   function readReturn(){try{const v=JSON.parse(sessionStorage.getItem(RETURN_KEY)||'null');return v&&typeof v.url==='string'&&v.url.startsWith(app.base)&&Date.now()-v.at<KEEP_FOR?v:null;}catch{return null;}}
   function writeReturn(value){try{sessionStorage.setItem(RETURN_KEY,JSON.stringify(value));}catch{}}
+  function readItemStack(){try{const raw=JSON.parse(sessionStorage.getItem(ITEM_STACK_KEY)||'[]');return Array.isArray(raw)?raw.filter(v=>v&&typeof v.url==='string'&&v.url.startsWith(app.base)&&Date.now()-v.at<KEEP_FOR):[];}catch{return [];}}
+  function writeItemStack(stack){try{if(stack.length)sessionStorage.setItem(ITEM_STACK_KEY,JSON.stringify(stack.slice(-8)));else sessionStorage.removeItem(ITEM_STACK_KEY);}catch{}}
+  function clearItemStack(){try{sessionStorage.removeItem(ITEM_STACK_KEY);}catch{}}
+  function pushItemReturn(label,originKey='browse'){const stack=readItemStack().filter(v=>v.url!==here());stack.push({url:here(),label,originKey,at:Date.now()});writeItemStack(stack);}
+  function peekItemReturn(){const stack=readItemStack();let changed=false;while(stack.length&&stack[stack.length-1].url===here()){stack.pop();changed=true;}if(changed)writeItemStack(stack);return stack[stack.length-1]||null;}
+  function popItemReturn(){const stack=readItemStack();while(stack.length&&stack[stack.length-1].url===here())stack.pop();const top=stack.pop()||null;writeItemStack(stack);return top;}
   // options.selector limits which links record the return point; options.onLeave=false skips saving on pagehide, so a
   // detail page can name itself for the pages it links to without replacing the list's own return point on browser Back.
   function trackReturn(key,label,options={}){
     try{history.scrollRestoration='manual';}catch{}
+    if(options.onLeave!==false)clearItemStack();
     let opened=null;
     const save=()=>writeReturn({key,label,url:here(),y:Math.round(scrollY),opened,at:Date.now(),restore:false});
-    $(document).on('click.return',options.selector||'a[href]',function(){const record=this.closest(RECORD_ATTRS.map(a=>'['+a+']').join(','));const attr=record&&RECORD_ATTRS.find(a=>record.hasAttribute(a));opened=attr?{attr,id:record.getAttribute(attr)}:null;save();});
+    $(document).on('click.return',options.selector||'a[href]',function(){clearItemStack();const record=this.closest(RECORD_ATTRS.map(a=>'['+a+']').join(','));const attr=record&&RECORD_ATTRS.find(a=>record.hasAttribute(a));opened=attr?{attr,id:record.getAttribute(attr)}:null;save();});
     if(options.onLeave!==false)addEventListener('pagehide',save);
   }
   function returnTarget(){return readReturn();}
@@ -155,5 +162,5 @@ window.StudentUI=(()=>{
     document.addEventListener('pointerout',event=>{if(card&&!(event.relatedTarget instanceof Node&&card.contains(event.relatedTarget)))clear();},{passive:true});
     addEventListener('blur',clear);
   })();
-  return {fadeImage,noPhoto,navAction,statusNames,claimNames,pickupNames,stateKinds,stateChip,titleParts,demoChip,focusRecord,revealField,pickupSummary,pickupMessage,deskCard,pickupPastDue,flash,notify,showFlash,itemUrl,claimUrl,claimDetailUrl,urlParams,date,eventDate,locationText,chip,chips,card,thumbUrl,skeleton,plural,empty,showError,formError,linkError,clearErrors,required,pager,fillSelect,campusDay,trackReturn,returnTarget,markReturn,restoreReturn,guardUnsaved,onSessionExpired,saveDraft,takeDraft,applyDraft,autosaveForm};
+  return {fadeImage,noPhoto,navAction,statusNames,claimNames,pickupNames,stateKinds,stateChip,titleParts,demoChip,focusRecord,revealField,pickupSummary,pickupMessage,deskCard,pickupPastDue,flash,notify,showFlash,itemUrl,claimUrl,claimDetailUrl,urlParams,date,eventDate,locationText,chip,chips,card,thumbUrl,skeleton,plural,empty,showError,formError,linkError,clearErrors,required,pager,fillSelect,campusDay,trackReturn,returnTarget,markReturn,restoreReturn,pushItemReturn,peekItemReturn,popItemReturn,clearItemStack,guardUnsaved,onSessionExpired,saveDraft,takeDraft,applyDraft,autosaveForm};
 })();
