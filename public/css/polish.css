@@ -293,7 +293,7 @@ body::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
 .bm-field p{margin:2px 0 0;font-size:15px;line-height:1.5;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .bm-detail .bm-field:not(.bm-outcome){margin-top:16px}
 /* Bordered note boxes built as paragraphs span their container; the native 64ch paragraph measure is for plain text. */
-p.context-note,p.journey-note,p.report-visibility{max-width:none}
+p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-width:none}
 
 /* One entrance for the initial signed-in surfaces of a native document navigation. */
 @media (prefers-reduced-motion: no-preference) {
@@ -699,4 +699,8 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .bm-photo-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .bm-photo-label{display:inline-flex;align-items:center;padding:5px 8px;border-radius:7px;background:var(--primary-soft);color:var(--navy);font-size:12px;font-weight:700}
 .bm-photo-label.is-very_similar{background:var(--info-bg);color:var(--info)}
+.bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.bm-photo-fallback::before,.bm-photo-fallback::after{content:"";flex:1;height:1px;background:var(--line)}
+.bm-photo-fallback[hidden]{display:none}
+@media(min-width:1100px){.bm-main>.photo-search-notice{margin:12px 0 0}}
 @media(max-width:767px){.photo-search-toggle button{min-height:40px}}

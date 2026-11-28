@@ -484,15 +484,16 @@ $(async function () {
     // filter re-runs the search. Typed words are set aside and come back with × Clear. Desktop opens the best match.
     const wordsPlaceholder = $('#bm-search').attr('placeholder');
     const photoNotice = $('<p>').addClass('photo-search-notice').attr('role','status').prop('hidden',true).insertAfter('.bm-filters');
+    const photoFallback = $('<p>').addClass('bm-photo-fallback').attr('role','status').text('Showing all reports').prop('hidden',true).insertBefore('#bm-queue-list');
     const notice = text => photoNotice.text(text || '').prop('hidden',!text);
     let photoMode = false, savedWords = '';
-    function endPhoto(restore) { photoData = null; notice(''); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } }
+    function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } }
     if (state.visual_staff_enabled === true && reportsAvailable) photo = new PhotoSearch({field:$('#bm-search').closest('.search-field'),container:'.bm-filters',endpoint:'staff-visual-search.php',
       toggle:{label:'Reports to compare',options:[['LOST','Lost reports'],['','All reports']],value:'LOST'},
       fields:() => ({type:photo.toggleValue,status:$('#bm-state').val()}),
-      onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); resetSelection(); },
-      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; if (!photoData) notice(r.state === 'no_match' ? 'No close photo matches. Try cropping closer to the item or adding another angle.' : 'Photo search is not ready yet: report photos are still being prepared.'); pinned = false; selected = null; loadQueue(1); },
-      onError:e => { photoData = null; notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
+      onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); photoFallback.prop('hidden',true); resetSelection(); },
+      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; photoFallback.prop('hidden',r.state !== 'no_match'); if (!photoData) notice(r.state === 'no_match' ? 'No close photo matches. Try cropping closer to the item or adding another angle.' : 'Photo search is not ready yet: report photos are still being prepared.'); pinned = false; selected = null; loadQueue(1); },
+      onError:e => { photoData = null; photoFallback.prop('hidden',true); notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
       onClear:restore => { endPhoto(restore); resetSelection(); loadQueue(1); }});
     photo?.setAvailable(tab === 'reports');
     $('#bm-search').on('input',() => { if (saving) return; clearTimeout(timer); if (photo?.active()) { photo.clear(false); return; } resetSelection(); timer = setTimeout(() => loadQueue(1),200); });
