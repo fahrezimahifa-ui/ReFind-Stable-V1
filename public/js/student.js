@@ -151,12 +151,21 @@ $(async function(){
   async function itemDetail(){
     const id=params.get('id');let item,photoIndex=0;
     if(!validId(id)){showMissing();return;}
+    const navOrigin=!fromNotifications&&!itemReturn&&!listReturn&&document.referrer&&(()=>{try{return new URL(document.referrer).pathname.endsWith('report.html');}catch{return false;}})()?'my-reports':itemOriginKey;
+    const syncItemNav=origin=>{const target={'my-reports':'[data-main-nav="my-reports"]','claim-detail':'[data-main-nav="my-reports"]',history:'[data-main-nav="history"]',notifications:'[data-main-nav="notifications"]',home:'#nav-home',admin:'#nav-home'}[origin]||'[data-main-nav="browse"]';$('#nav-home,[data-main-nav]').removeAttr('aria-current');$(target).attr('aria-current','page');};
+    syncItemNav(navOrigin);
     const shortBackTitle=t=>{const chars=Array.from(String(t||'').trim());return chars.length>36?chars.slice(0,35).join('').trimEnd()+'…':chars.join('');};
     function showPhoto(){const photo=item.photos[photoIndex],image=$('#gallery-image');if(photo&&image.attr('src')!==photo)U.fadeImage(image.off('load error'));image.attr({src:photo||'',alt:item.title}).prop('hidden',!photo);$('#gallery-empty').prop('hidden',!!photo);$('#gallery-open').prop('disabled',!photo);$('#gallery-thumbs button').attr('aria-pressed','false').eq(photoIndex).attr('aria-pressed','true');}
     async function load(){clearPage();loading(true);try{item=(await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
       $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
       const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true',staffReportsUnavailable=document.body.dataset.staffReportsUnavailable==='true';
       const isReporter=String(item.reporter_user_id)===String(app.state.user?.id);
+      const privSummary=$('#item-private-summary').empty().prop('hidden',true);
+      if(isReporter&&item.item_type==='LOST'){
+        const privCount=Number(item.ownership_photo_count||0);
+        const lockSvg=$('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>');
+        privSummary.append(lockSvg,$('<span>').text('Ownership details saved · '+(privCount?U.plural(privCount,'private photo'):'no private photos')+' · visible only to Building Management')).prop('hidden',false);
+      }
       const ownSuggestedFound=!isReporter&&item.item_type==='LOST'&&app.state.user?.role==='STUDENT'
         ?(item.matches||[]).find(m=>m.item_type==='FOUND'&&String(m.reporter_user_id)===String(app.state.user.id))||null
         :null;
