@@ -827,3 +827,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .home-urgent-cue.is-urgent:hover{background:var(--warning-active);border-color:var(--warning)}
 .home-urgent-cue:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.home-urgent-cue{transition:none}}
+/* Walkthrough fixes batch 5 (UX-07): hide empty desktop Clear filters without shifting .results-line height. */
+#clear-filters[hidden]{display:none}
+@media(min-width:768px){.results-line{min-height:44px}}
+.advanced-filters .filter-clear:disabled{opacity:.55;cursor:default}

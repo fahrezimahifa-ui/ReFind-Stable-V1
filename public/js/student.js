@@ -34,10 +34,11 @@ $(async function(){
   $('#confirm-withdraw').on('click',async function(){if(!withdrawTarget)return;const button=$(this).prop('disabled',true).text('Withdrawing…');try{await app.request('claims.php',{action:'withdraw',itemId:withdrawTarget.itemId});document.querySelector('#withdraw-dialog').close();await withdrawTarget.after();U.notify('Claim withdrawn. You can claim this item again later while it is still available.');await shell.refreshUnread();}catch(e){document.querySelector('#withdraw-dialog').close();U.showError(e);}finally{button.prop('disabled',false).text('Withdraw claim');}});
 
   async function discovery(){
-    const statusCodes=refs.statuses.map(s=>s.code),categoryIds=refs.filter_categories.map(c=>String(c.id)),locationIds=refs.filter_locations.map(l=>String(l.id));
+    const exploreStatuses=refs.statuses.filter(s=>!['RESOLVED','UNCLAIMED_CLOSED'].includes(s.code));
+    const statusCodes=exploreStatuses.map(s=>s.code),categoryIds=refs.filter_categories.map(c=>String(c.id)),locationIds=refs.filter_locations.map(l=>String(l.id));
     let type=(params.get('type')||'').toUpperCase(),currentPage=validPage(params.get('page')),request=0,timer;
     if(!['LOST','FOUND'].includes(type))type='';
-    U.fillSelect('#filter-category',refs.filter_categories,'All categories');U.fillSelect('#filter-location',refs.filter_locations,'All areas');U.fillSelect('#filter-status',refs.statuses,'Active reports','code','name');
+    U.fillSelect('#filter-category',refs.filter_categories,'All categories');U.fillSelect('#filter-location',refs.filter_locations,'All areas');U.fillSelect('#filter-status',exploreStatuses,'Active reports','code','name');
     // Unknown URL values are dropped instead of being written back as "null".
     const status=(params.get('status')||'').toUpperCase(),date=params.get('date')||'';
     $('#filter-q').val(params.get('q')||'');$('#filter-category').val(categoryIds.includes(params.get('category_id'))?params.get('category_id'):'');$('#filter-location').val(locationIds.includes(params.get('location_id'))?params.get('location_id'):'');$('#filter-status').val(statusCodes.includes(status)?status:'');$('#filter-date').val(/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'');
@@ -67,13 +68,13 @@ $(async function(){
       onClear:restore=>{photoMode=false;photoItems=null;photoNotice('');$('#filter-q').attr('placeholder',wordsPlaceholder);if(restore)$('#filter-q').val(savedWords);savedWords='';load(1);}});
     const refresh=()=>{if(photoItems&&photo?.active()){if(($('#filter-status').val()||'')!==photoStatus)photo.search();else showPhoto();}else load(1);};
     function filterCount(){return ['#filter-category','#filter-location','#filter-status','#filter-date'].filter(s=>$(s).val()).length;}
-    function syncFilterButton(){const n=filterCount();$('#filter-toggle').text(n?'Filters · '+n:'Filters');}
+    function syncFilterButton(){const n=filterCount();$('#filter-toggle').text(n?'Filters · '+n:'Filters');$('#clear-filters').prop({hidden:n===0,disabled:n===0});$('#clear-filters-panel').prop('disabled',n===0);}
     if(filterCount()){$('#advanced-filters').prop('hidden',false);$('#filter-toggle').attr('aria-expanded','true');}
     // An unsuccessful search should lead somewhere: Students can report the item, keeping their words, so ReFind can notify them about later matches.
     function noResults(values){
       const filtered=values.category_id||values.location_id||values.status||values.date;
       const hint=(values.q?'Check the spelling or try fewer words':'Try another search')+(filtered?', or clear filters.':'.');
-      const historyLink=values.status?null:$('<p>').append($('<a>').addClass('text-link').attr('href',app.base+'history.html'+(values.q?'?'+query({q:values.q}):'')).text('Search returned and closed reports in History'));
+      const historyLink=$('<p>').append($('<a>').addClass('text-link').attr('href',app.base+'history.html'+(values.q?'?'+query({q:values.q}):'')).text('Search returned and closed reports in History'));
       if(app.state.user?.role!=='STUDENT')return U.empty('No matching reports',hint).append(historyLink);
       const found=values.type==='LOST';
       return U.empty('No matching reports',hint+(found?' If you found this item, report it so its owner can find it.':' Lost it? Report it and ReFind will notify you when a possibly matching Found report is added.'),app.base+'report.html?'+query({type:found?'found':'lost',q:values.q.slice(0,120)}),found?'Report it as found':'Report it as lost').append(historyLink);
