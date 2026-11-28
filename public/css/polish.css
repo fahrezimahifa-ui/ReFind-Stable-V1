@@ -831,3 +831,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 #clear-filters[hidden]{display:none}
 @media(min-width:768px){.results-line{min-height:44px}}
 .advanced-filters .filter-clear:disabled{opacity:.55;cursor:default}
+/* Walkthrough fixes batch 5 (UX-09): balanced button rows inside empty and zero-result cards. */
+.empty-state-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-top:14px}
+.empty-state-actions .btn{margin-top:0}
+@media(max-width:479px){.empty-state-actions .btn{width:100%}}

@@ -76,8 +76,12 @@ $(async function(){
       const hint=(values.q?'Check the spelling or try fewer words':'Try another search')+(filtered?', or clear filters.':'.');
       const historyLink=$('<p>').append($('<a>').addClass('text-link').attr('href',app.base+'history.html'+(values.q?'?'+query({q:values.q}):'')).text('Search returned and closed reports in History'));
       if(app.state.user?.role!=='STUDENT')return U.empty('No matching reports',hint).append(historyLink);
-      const found=values.type==='LOST';
-      return U.empty('No matching reports',hint+(found?' If you found this item, report it so its owner can find it.':' Lost it? Report it and ReFind will notify you when a possibly matching Found report is added.'),app.base+'report.html?'+query({type:found?'found':'lost',q:values.q.slice(0,120)}),found?'Report it as found':'Report it as lost').append(historyLink);
+      const found=values.type==='LOST',qParam=values.q.slice(0,120);
+      const actions=$('<div>').addClass('empty-state-actions').append(
+        $('<a>').addClass('btn btn-primary').attr('href',app.base+'report.html?'+query({type:found?'found':'lost',q:qParam})).text(found?'Report it as found':'Report it as lost'),
+        $('<a>').addClass('btn btn-outline').attr('href',app.base+'report.html?'+query({type:found?'lost':'found',q:qParam})).text(found?'Report a lost item':'Report a found item')
+      );
+      return U.empty('No matching reports',hint+(found?' If you found this item, report it so its owner can find it.':' Lost it or found something? Report it so ReFind can match it.')).append(actions,historyLink);
     }
     async function load(next=currentPage){currentPage=next;const seq=++request;$('.filter-panel').removeClass('is-photo-results');clearPage();loading(true);tabState('[data-filter-type]','data-filter-type',type);syncFilterButton();const values={q:$('#filter-q').val().trim(),...structured(),page:currentPage};
       try{const data=await get('items.php',{...values,active:values.status?'':'1'});if(seq!==request)return;
@@ -724,9 +728,16 @@ $(async function(){
           // Delete stays available (with its confirmation) but no longer competes visually with Edit.
           if(item.can_edit)card.append($('<div>').addClass('own-report-actions').append(U.navAction('Edit report',app.base+'report.html?edit='+item.item_id),$('<button>').addClass('text-button danger-text btn-report-delete record-delete').attr('type','button').text('Delete').on('click',function(){requestDelete(item.item_id,()=>load(currentPage,true),this);})));else if(item.edit_locked_reason)card.find('.discovery-body').append($('<p>').addClass('small muted').text(item.edit_locked_reason));box.append(card);});
         if(!data.items.length){
-          if(tab==='reports'&&reportType){const kind=reportType==='LOST'?'Lost':'Found';box.append(U.empty('No active '+kind+' reports','You have no active '+kind+' reports right now.',app.base+'report.html?type='+reportType.toLowerCase(),'Report a '+kind+' item').append($('<button>').addClass('btn btn-outline').attr('type','button').text('Show all active reports').on('click',()=>{reportType='';load(1);})));}
-          else if(tab==='closed')box.append(U.empty('No closed reports','Your reports that were returned or never retrieved appear here.',app.base+'report.html','Report an item').append($('<p>').append($('<a>').addClass('text-link').attr('href',app.base+'history.html').text('Browse campus history'))));
-          else box.append(U.empty('No active reports','Your own reports appear here.',app.base+'report.html','Report an item'));
+          if(tab==='reports'&&reportType){
+            const kind=reportType==='LOST'?'Lost':'Found';
+            const actions=$('<div>').addClass('empty-state-actions').append(
+              $('<a>').addClass('btn btn-outline').attr('href',app.base+'report.html?type='+reportType.toLowerCase()).text('Report a '+kind+' item'),
+              $('<button>').addClass('btn btn-outline').attr('type','button').text('Show all active reports').on('click',()=>{reportType='';load(1);})
+            );
+            box.append(U.empty('No active '+kind+' reports','You have no active '+kind+' reports right now.').append(actions));
+          }
+          else if(tab==='closed')box.append(U.empty('No closed reports','Your reports that were returned or never retrieved appear here.').append($('<p>').append($('<a>').addClass('text-link').attr('href',app.base+'history.html').text('Browse campus history'))));
+          else box.append(U.empty('No active reports','Your own reports appear here.'));
         }
         const reportLabel=tab==='closed'?'closed report':reportType==='LOST'?'active lost report':reportType==='FOUND'?'active found report':'active report';
         $('#activity-count').text(U.plural(data.total,reportLabel));U.pager(data,next=>load(next),'#activity-count');}
@@ -799,7 +810,23 @@ $(async function(){
     async function load(next=currentPage){currentPage=next;clearPage();loading(true);tabState('[data-history]','data-history',tab);const values={q:$('#history-q').val().trim(),view:tab==='all'?'':tab,page:currentPage};
       try{const data=await get('items.php',{q:values.q,page:currentPage,closed:'1',...(['lost','found'].includes(tab)?{type:tab.toUpperCase()}:{}),...(tab==='returned'?{status:'RESOLVED'}:{}),...(tab==='unclaimed'?{status:'UNCLAIMED_CLOSED'}:{})});
         if(data.total&&currentPage>data.pages)return load(data.pages);
-        $('#result-count').text(U.plural(data.total,'closed report'));showList('#history-results',data.items,'No history results','Try another view or search. Active reports are in Explore.');U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'history.html'+(query(values)?'?'+query(values):''));loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
+        $('#result-count').text(U.plural(data.total,'closed report'));
+        const box=$('#history-results').empty();
+        if(data.items.length){data.items.forEach(item=>box.append(U.card(item)));}
+        else{
+          const emptyBox=$('<div>').addClass('empty-state').append(
+            $('<h2>').text('No history results'),
+            $('<p>').append('Try another view or search. Active reports are in ',$('<a>').addClass('text-link').attr('href',app.base+'browse.html'+(values.q?'?'+query({q:values.q}):'')).text('Explore'),'.')
+          );
+          if(values.q||tab!=='all'){
+            const actions=$('<div>').addClass('empty-state-actions');
+            if(values.q)actions.append($('<button>').addClass('btn btn-outline').attr({type:'button',id:'history-clear-search'}).text('Clear search').on('click',()=>{$('#history-q').val('');load(1);}));
+            if(tab!=='all')actions.append($('<button>').addClass('btn btn-outline').attr('type','button').text('Show all closed').on('click',()=>{tab='all';load(1);}));
+            emptyBox.append(actions);
+          }
+          box.append(emptyBox);
+        }
+        U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'history.html'+(query(values)?'?'+query(values):''));loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
     $('[data-history]').on('click',function(){tab=$(this).attr('data-history');load(1);});$('#history-q').on('input',()=>{clearTimeout(timer);timer=setTimeout(()=>load(1),200);});bindRetry(load);U.trackReturn('history','Back to History');await load();U.restoreReturn('history');}
   async function fetchOwnClaims(){
     if(app.state.user?.role!=='STUDENT')return [];
