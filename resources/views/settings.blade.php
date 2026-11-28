@@ -9,7 +9,7 @@
 <body data-page="settings" data-requires-auth="true">
   @include('partials.navbar')
   <main id="main-content" tabindex="-1" class="account-main">
-    <div class="account-heading"><h1>Make yourself at home.</h1><p>Choose your appearance, update your password, or end this session.</p></div>
+    <div class="account-heading"><h1>Account settings</h1><p>Choose your appearance, update your password, or end this session.</p></div>
     <p class="loading-note" id="account-loading" role="status">Loading your account…</p>
     <div class="feedback" id="account-load-error" role="alert" tabindex="-1" hidden></div><button class="btn btn-outline retry-load" id="retry-account" type="button" hidden>Retry loading account</button>
     <div class="account-layout" id="account-content" hidden>
@@ -32,7 +32,6 @@
         <p class="account-help">Spaces at the start or end of a password count. After a change, use the new password every time you log in.</p>
       </section>
     </div>
-    <p class="app-version">Version 1.0.0</p>
   </main>
   <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/account-ui.js"></script><script src="js/auth-forms.js"></script>
 </body>
