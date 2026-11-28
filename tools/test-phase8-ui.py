@@ -103,6 +103,8 @@ with sync_playwright() as playwright:
         expect(page.locator('#avatar-dialog')).to_be_hidden()
         page.locator('#avatar-trigger').click(); expect(page.locator('#avatar-view')).to_be_visible()
         page.locator('#avatar-remove').click()
+        expect(page.locator('#avatar-remove-dialog')).to_be_visible()
+        page.locator('#avatar-remove-confirm').click()
         expect(page.locator('#avatar-feedback')).to_contain_text('Your profile picture has been removed.')
         check('profile photo uploaded, zoomed, saved and removed through the menu', True)
         page.goto(BASE + '/settings.html'); ready(page)

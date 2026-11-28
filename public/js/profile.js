@@ -27,8 +27,25 @@
     else if(event.key==='Tab')closeMenu(false);
   });
   document.addEventListener('click',event=>{if(!menu.hidden&&!menu.contains(event.target)&&!trigger.contains(event.target))closeMenu(false);});
-  // Upload and Remove keep their pinned handlers (avatar-editor.js); every item closes the menu first.
-  menu.addEventListener('click',event=>{if(event.target.closest('[role="menuitem"]'))closeMenu(false);},true);
+  // Upload and Remove keep their pinned handlers (avatar-editor.js); UX-33 intercepts Remove to confirm first.
+  const removeDialog=$id('avatar-remove-dialog'),removeCancel=$id('avatar-remove-cancel'),removeConfirm=$id('avatar-remove-confirm');
+  let allowRemove=false;
+  menu.addEventListener('click',event=>{
+    const removeBtn=event.target.closest('#avatar-remove');
+    if(removeBtn&&removeDialog&&!allowRemove){
+      event.preventDefault();event.stopPropagation();
+      closeMenu(false);removeDialog.showModal();return;
+    }
+    if(event.target.closest('[role="menuitem"]'))closeMenu(false);
+  },true);
+  removeCancel?.addEventListener('click',()=>removeDialog.close());
+  removeDialog?.addEventListener('click',event=>{if(event.target===removeDialog)removeDialog.close();});
+  removeDialog?.addEventListener('close',()=>{if(!allowRemove)trigger.focus();});
+  removeConfirm?.addEventListener('click',()=>{
+    allowRemove=true;
+    try{removeDialog.close();$id('avatar-remove')?.click();}
+    finally{allowRemove=false;}
+  });
 
   $id('avatar-view').addEventListener('click',()=>{const img=photo();if(!img||!viewDialog)return;viewImage.src=img.currentSrc||img.src;viewDialog.showModal();});
   $id('avatar-view-close')?.addEventListener('click',()=>viewDialog.close());

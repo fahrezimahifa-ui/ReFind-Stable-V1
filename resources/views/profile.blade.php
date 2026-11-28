@@ -57,6 +57,7 @@
     </div>
   </dialog>
   <dialog id="avatar-view-dialog" class="avatar-view-dialog" aria-label="Profile photo"><img id="avatar-view-image" alt="Your profile photo"><button type="button" class="avatar-stage-icon avatar-view-close" id="avatar-view-close" aria-label="Close photo" title="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></dialog>
+  <dialog id="avatar-remove-dialog" class="confirm-dialog avatar-remove-dialog" aria-labelledby="avatar-remove-title" aria-describedby="avatar-remove-desc"><h2 id="avatar-remove-title">Remove your profile picture?</h2><p id="avatar-remove-desc">Your initials will be shown on your profile and reports instead.</p><div class="account-actions"><button class="btn btn-outline" id="avatar-remove-cancel" type="button">Cancel</button><button class="btn btn-danger" id="avatar-remove-confirm" type="button">Remove</button></div></dialog>
   <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/avatar-editor.js"></script><script src="js/account-ui.js"></script><script src="js/profile.js"></script>
 </body>
 </html>

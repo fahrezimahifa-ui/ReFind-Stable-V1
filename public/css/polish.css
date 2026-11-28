@@ -810,3 +810,9 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .saved-proof-item .text-button{flex:none;min-height:36px;padding:4px 8px}
 /* Walkthrough fixes batch 4 (AX-04): top-of-form validation error summary spacing on Report and Claim forms. */
 .form-main form>#form-feedback{margin:0 0 var(--space-3);max-width:none}
+/* Walkthrough fixes batch 4 (UX-33): lightweight avatar removal confirmation dialog on profile.blade.php (which omits student.css). */
+.avatar-remove-dialog{width:460px;max-width:calc(100vw - 32px);max-height:calc(var(--usable-height,100dvh) - 32px);padding:22px;border:1px solid var(--glass-edge);border-radius:var(--radius-panel);background:var(--glass-popup);box-shadow:var(--glass-shadow);color:var(--ink)}
+.avatar-remove-dialog::backdrop{background:var(--scrim)}
+.avatar-remove-dialog h2{font-size:22px;margin:0 0 8px}
+.avatar-remove-dialog p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.avatar-remove-dialog .btn-danger{--bs-btn-bg:var(--danger-solid);--bs-btn-border-color:var(--danger-solid);--bs-btn-hover-bg:var(--danger-hover);--bs-btn-hover-border-color:var(--danger-hover);--bs-btn-active-bg:var(--danger-pressed);--bs-btn-active-border-color:var(--danger-pressed)}
