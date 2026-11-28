@@ -4,13 +4,14 @@ $(async function () {
   const handoversAvailable = document.body.dataset.handoversUnavailable !== 'true', reportsAvailable = document.body.dataset.staffReportsUnavailable !== 'true';
   const tabsAvailable = ['claims', ...(reportsAvailable ? ['reports'] : []), ...(handoversAvailable ? ['handover'] : [])], claimsOnly = tabsAvailable.length === 1;
   const decisionsAllowed = (document.body.dataset.bmDecisions || '').split(' ').filter(Boolean), claimsReadOnly = decisionsAllowed.length === 0;
-  let tab = tabsAvailable.includes(params.get('tab')) ? params.get('tab') : 'claims';
-  let selected = params.get(tab === 'claims' ? 'claim' : tab === 'reports' ? 'report' : 'handover') || null;
+  const rawTab = params.get('tab') === 'pickups' ? 'handover' : params.get('tab');
+  let tab = tabsAvailable.includes(rawTab) ? rawTab : 'claims';
+  let selected = params.get(tab === 'claims' ? 'claim' : tab === 'reports' ? 'report' : 'handover') || (tab === 'handover' ? params.get('pickup') : null) || null;
   let pinned = Boolean(selected), initialFocus = Boolean(selected), current = null, page = 1;
   let request = 0, detailRequest = 0, countRequest = 0, countsLoaded = false, saving = false, operation = null, refs, trigger = null, timer;
   let photo = null, photoData = null, reportType = ''; // Reports-tab photo search (round 5) & type filter (UX-31)
   const drafts = new Map();
-  const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel appointment', complete:'Confirm item returned', release:'Release pickup'};
+  const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel pickup schedule', complete:'Confirm item returned', release:'Release pickup'};
   const done = {approved:'Claim approved.', rejected:'Claim rejected.', need_more_info:'More information requested from the claimant.', status:'Report status updated.', schedule:'Pickup scheduled.', reschedule:'Pickup rescheduled.', cancel_schedule:'Appointment cancelled. Ownership stays approved.', complete:'Item return confirmed.', release:'Pickup released. The report and any linked Lost report are available again.'};
   const titles = {claims:'Review Queue', reports:'Report review', handover:'Pickups'};
   const terminalStatuses = ['RESOLVED','UNCLAIMED_CLOSED'];
@@ -247,6 +248,19 @@ $(async function () {
     const part = name => parts.find(p => p.type === name).value;
     return part('year') + '-' + part('month') + '-' + part('day') + 'T' + part('hour') + ':' + part('minute');
   }
+  // Live 24-hour WIB preview beneath the pickup date/time input (UX-32).
+  function formatCampusPreview(value) {
+    if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return '';
+    const d = new Date(value + ':00+07:00');
+    if (Number.isNaN(d.getTime())) return '';
+    const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Jakarta', weekday:'short', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(d);
+    const part = name => parts.find(p => p.type === name)?.value || '';
+    return part('weekday') + ', ' + part('day') + ' ' + part('month') + ' ' + part('year') + ' · ' + part('hour') + ':' + part('minute') + ' WIB';
+  }
+  function updateDatePreview() {
+    const text = formatCampusPreview($('#operation-date').val());
+    $('#operation-date-preview').text(text).prop('hidden', !text);
+  }
   // Default appointment: the next working day at 10:00 campus time.
   function nextWorkingSlot() {
     const today = localInput(new Date()).slice(0,10), d = new Date(today + 'T10:00:00+07:00');
@@ -280,7 +294,7 @@ $(async function () {
     const section = (key, title, text, control) => $('<section>').addClass('bm-action-section bm-action-section--' + key).attr('aria-labelledby', 'bm-section-' + key)
       .append($('<h3>').attr('id', 'bm-section-' + key).text(title), text ? $('<p>').text(text) : null, control);
     const more = [];
-    if (ops.includes('cancel_schedule')) more.push(section('appointment', 'Appointment', 'Cancelling keeps ownership approved. You can schedule the same pickup again.', actionButton('cancel_schedule', snapshot, 'text-button')));
+    if (ops.includes('cancel_schedule')) more.push(section('appointment', 'Pickup schedule', 'Cancelling keeps ownership approved. You can schedule the same pickup again.', actionButton('cancel_schedule', snapshot, 'text-button')));
     ops.filter(action => !main.includes(action) && !['cancel_schedule','release'].includes(action)).forEach(action => more.push(section(action, labels[action], '', actionButton(action, snapshot, 'text-button'))));
     if (ops.includes('release')) more.push(section('release', 'If the owner never collects', 'Releasing closes this claim as rejected and makes the report, and any linked Lost report, available again. You will be asked for a reason and a confirmation.', actionButton('release', snapshot, 'btn btn-danger-outline')));
     if (main.length) box.append(actions);
@@ -412,7 +426,7 @@ $(async function () {
     $('[data-bm-error]').text('');
     $('#operation-confirm').prop('checked',false);
     $('#operation-submit').removeClass('btn-primary btn-danger btn-warning-outline').addClass(['rejected','release'].includes(action) ? 'btn-danger' : action === 'cancel_schedule' ? 'btn-warning-outline' : 'btn-primary').text(labels[action]);
-    $('#operation-dismiss').text(action === 'cancel_schedule' ? 'Keep appointment' : 'Cancel');
+    $('#operation-dismiss').text(action === 'cancel_schedule' ? 'Keep pickup schedule' : 'Cancel');
     $('#operation-fields').prop('disabled',false);
     $('#operation-note').val(draft?.note ?? (action === 'approved' ? 'Ownership verified. Building Management will set a pickup time and notify you.' : '')).attr('maxlength',snapshot.kind === 'handover' ? 250 : 500);
     $('#operation-note-label').text(snapshot.kind === 'handover' ? (noteRequired ? 'Reason (8–250 characters) *' : 'Pickup note · optional (max 250 characters)') : 'Review note (8–500 characters) *');
@@ -428,6 +442,9 @@ $(async function () {
       const defaultLocation = action === 'schedule' && !record.scheduled_at ? (deskLocationId() || record.pickup_location_id || '') : (record.pickup_location_id || deskLocationId() || '');
       $('#operation-location').val(draft?.location ?? defaultLocation);
       $('#operation-date').attr('min', localInput(new Date())).val(draft?.date ?? (record.scheduled_at ? localInput(record.scheduled_at) : nextWorkingSlot()));
+      updateDatePreview();
+    } else {
+      $('#operation-date-preview').text('').prop('hidden', true);
     }
     const early = action === 'complete' && record.scheduled_at && new Date(record.scheduled_at) > new Date();
     let intro = {need_more_info:'The claimant receives your note and can update this same claim. It stays open until they reply and you decide.', status:'The reporter is notified of the new status. While a report is Under review, its reporter cannot edit it.', schedule:'The claimant is notified and sees the pickup time and place in My Activity.', reschedule:'The claimant is notified of the new time and place, with your reason.'}[action] || 'Check the selected record and your note before saving.';
@@ -438,7 +455,7 @@ $(async function () {
     } else if (action === 'release') {
       intro = 'Use this when the owner never collects the item or ownership must be withdrawn. The claim is closed as rejected, and the report and any linked Lost report become available again.';
     } else if (action === 'cancel_schedule') {
-      intro = 'The appointment will be cancelled. Ownership stays approved and the pickup can be scheduled again.';
+      intro = 'The pickup schedule will be cancelled. Ownership stays approved and the pickup can be scheduled again.';
     } else if (action === 'rejected') {
       intro = 'A rejection is final: the claimant cannot claim this item again.';
     }
@@ -470,6 +487,7 @@ $(async function () {
     if (history.state?.bmDetail && id) { selected = id; setView('detail'); loadDetail(true); } else showQueue();
   });
   $('#operation-status').on('change', updateStatusConfirm);
+  $('#operation-date').on('input change', updateDatePreview);
   $('#operation-confirm').on('change',function () { $('#operation-submit').prop('disabled',saving || !this.checked); });
   $('[data-close-operation]').on('click',() => { if (!saving) { rememberDraft(); document.querySelector('#operation-dialog').close(); } });
   $('#operation-dialog').on('cancel',event => { if (saving) event.preventDefault(); else rememberDraft(); });

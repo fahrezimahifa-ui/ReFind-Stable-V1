@@ -786,3 +786,6 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .bm-card-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .bm-resubmitted-badge{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--info-line);border-radius:var(--radius-status);background:var(--info-bg);color:var(--info);font-size:12px;font-weight:700;line-height:1.2}
 :root[data-theme="dark"] .bm-queue-card.selected .bm-resubmitted-badge,:root[data-theme="dark"] .bm-queue-card:hover .bm-resubmitted-badge{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32);color:#d7e6ff}
+/* Walkthrough fixes batch 3 (UX-32): live 24-hour WIB preview beneath BM pickup date/time input. */
+.bm-date-preview{display:block;margin-top:6px;color:var(--value);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.bm-date-preview[hidden]{display:none}
