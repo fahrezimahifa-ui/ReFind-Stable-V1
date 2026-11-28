@@ -208,9 +208,9 @@ final class Phase8ContractTest extends TestCase
             $this->get('/settings.html')->assertOk();
 
             // Display name.
-            foreach (['', str_repeat('x', 121), "Bad\x07name"] as $bad) {
-                $this->assertError($this->send('/api/account.php', ['action' => 'update_profile', 'name' => $bad]), 422, 'validation_error', null, 'name');
-            }
+            $this->assertError($this->send('/api/account.php', ['action' => 'update_profile', 'name' => '']), 422, 'validation_error', 'Enter your display name.', 'name');
+            $this->assertError($this->send('/api/account.php', ['action' => 'update_profile', 'name' => str_repeat('x', 121)]), 422, 'validation_error', 'Use at most 120 characters for your name.', 'name');
+            $this->assertError($this->send('/api/account.php', ['action' => 'update_profile', 'name' => "Bad\x07name"]), 422, 'validation_error', 'Remove special formatting characters from your name.', 'name');
             $this->assertError($this->send('/api/account.php', ['action' => 'update_profile', 'name' => 'Ok', 'role' => 'BUILDING_MANAGEMENT']), 400, 'invalid_request');
             $this->assertError($this->send('/api/account.php', ['action' => 'promote']), 400, 'invalid_request', 'Invalid account action.');
             $r = $this->send('/api/account.php', ['action' => 'update_profile', 'name' => '  Synthetic Renamed Student  '])->assertOk();
@@ -254,7 +254,8 @@ final class Phase8ContractTest extends TestCase
             $new = 'Synthetic new password 2026';
             $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => '', 'new_password' => $new, 'confirm_password' => $new]), 422, 'validation_error', 'Enter your current password.', 'current_password');
             $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => $current, 'new_password' => 'short', 'confirm_password' => 'short']), 422, 'validation_error', 'Use at least 10 characters for the new password.', 'new_password');
-            $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => $current, 'new_password' => $new, 'confirm_password' => $new.'x']), 422, 'validation_error', 'The password confirmation does not match.', 'confirm_password');
+            $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => $current, 'new_password' => $new, 'confirm_password' => '']), 422, 'validation_error', 'Confirm your password.', 'confirm_password');
+            $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => $current, 'new_password' => $new, 'confirm_password' => $new.'x']), 422, 'validation_error', 'Passwords do not match.', 'confirm_password');
             $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => 'not the password', 'new_password' => $new, 'confirm_password' => $new]), 422, 'current_password_invalid', 'The current password could not be verified.', 'current_password');
             $this->assertError($this->send('/api/account.php', ['action' => 'change_password', 'current_password' => $current, 'new_password' => $current, 'confirm_password' => $current]), 422, 'validation_error', 'Choose a password different from the current password.', 'new_password');
             $oldHash = $this->rows('SELECT password_hash FROM users WHERE user_id=?', [$this->studentA])[0]['password_hash'];
@@ -294,9 +295,13 @@ final class Phase8ContractTest extends TestCase
             $guest();
             $this->assertError($this->call('POST', '/api/register.php', $valid, [], [], ['HTTP_ACCEPT' => 'application/json']), 403, 'csrf_invalid');
             $this->assertError($this->send('/api/register.php', ['role' => 'BUILDING_MANAGEMENT'] + $valid), 400, 'invalid_request');
+            $this->assertError($this->send('/api/register.php', ['name' => ''] + $valid), 422, 'validation_error', 'Enter your full name.', 'name');
+            $this->assertError($this->send('/api/register.php', ['email' => ''] + $valid), 422, 'validation_error', 'Enter your email address.', 'email');
             $this->assertError($this->send('/api/register.php', ['email' => 'not-an-email'] + $valid), 422, 'validation_error', null, 'email');
-            $this->assertError($this->send('/api/register.php', ['password' => 'short', 'confirm_password' => 'short'] + $valid), 422, 'validation_error', 'Use at least 10 characters for the new password.', 'password');
-            $this->assertError($this->send('/api/register.php', ['confirm_password' => 'different value 1'] + $valid), 422, 'validation_error', 'The password confirmation does not match.', 'confirm_password');
+            $this->assertError($this->send('/api/register.php', ['password' => '', 'confirm_password' => ''] + $valid), 422, 'validation_error', 'Enter a password of at least 10 characters.', 'password');
+            $this->assertError($this->send('/api/register.php', ['confirm_password' => ''] + $valid), 422, 'validation_error', 'Confirm your password.', 'confirm_password');
+            $this->assertError($this->send('/api/register.php', ['password' => 'short', 'confirm_password' => 'short'] + $valid), 422, 'validation_error', 'Use at least 10 characters for your password.', 'password');
+            $this->assertError($this->send('/api/register.php', ['confirm_password' => 'different value 1'] + $valid), 422, 'validation_error', 'Passwords do not match.', 'confirm_password');
             $this->assertError($this->call('POST', '/api/register.php', [], [], [], ['HTTP_X_CSRF_TOKEN' => self::TOKEN, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], json_encode($valid)), 400, 'invalid_request', 'Use the account creation form.');
 
             $r = $this->send('/api/register.php', $valid)->assertCreated();

@@ -36,15 +36,21 @@ final class AccountService
             'student_id' => $user['role'] === 'STUDENT' ? $user['student_id'] : null, 'role' => $user['role'], 'avatar_url' => $this->auth->avatar($user['avatar_path'] ?? null)];
     }
 
-    public static function profileName(array $data, callable $field): string
+    public static function profileName(array $data, callable $field, string $emptyMessage = 'Enter your display name.'): string
     {
         $name = $data['name'] ?? '';
         if (! is_string($name) || ! mb_check_encoding($name, 'UTF-8')) {
-            $field('name', 'Enter a valid display name.');
+            $field('name', $emptyMessage);
         }
         $name = trim($name);
-        if ($name === '' || mb_strlen($name) > 120 || preg_match('/[\x00-\x1f\x7f]/', $name)) {
-            $field('name', 'Use a display name between 1 and 120 characters, without control characters.');
+        if ($name === '') {
+            $field('name', $emptyMessage);
+        }
+        if (preg_match('/[\x00-\x1f\x7f]/', $name)) {
+            $field('name', 'Remove special formatting characters from your name.');
+        }
+        if (mb_strlen($name) > 120) {
+            $field('name', 'Use at most 120 characters for your name.');
         }
 
         return $name;
@@ -55,13 +61,17 @@ final class AccountService
     {
         $password = $data[$key] ?? '';
         if ($password === '') {
-            $field($key, str_contains($key, 'current') ? 'Enter your current password.' : (str_contains($key, 'confirm') ? 'Repeat the new password.' : 'Enter a new password.'));
+            $field($key, match (true) {
+                str_contains($key, 'current') => 'Enter your current password.',
+                str_contains($key, 'confirm') => 'Confirm your password.',
+                default => $key === 'new_password' ? 'Enter a new password of at least 10 characters.' : 'Enter a password of at least 10 characters.',
+            });
         }
         if (! is_string($password) || ! mb_check_encoding($password, 'UTF-8') || str_contains($password, "\0") || strlen($password) > 72) {
             $field($key, 'This password is too long. Use at most 72 bytes; emoji and accented letters count as more than one.');
         }
         if ($new && mb_strlen($password) < 10) {
-            $field($key, 'Use at least 10 characters for the new password.');
+            $field($key, $key === 'new_password' ? 'Use at least 10 characters for the new password.' : 'Use at least 10 characters for your password.');
         }
 
         return $password;
@@ -85,7 +95,7 @@ final class AccountService
             $new = self::password($data, 'new_password', $field, true);
             $confirm = self::password($data, 'confirm_password', $field);
             if (! hash_equals($new, $confirm)) {
-                $this->field('confirm_password', 'The password confirmation does not match.');
+                $this->field('confirm_password', 'Passwords do not match.');
             }
         } elseif (in_array($action, ['update_avatar', 'remove_avatar'], true)) {
             Contract::allowed($data, ['action', '_csrf']);
