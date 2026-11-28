@@ -800,3 +800,11 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .draft-restored .text-button:hover{color:var(--ink)}
 /* Walkthrough fixes batch 4 (UX-13): distinct warning callout when switching Lost -> Found strips attached private photos. */
 #report-type-note.report-type-callout{margin:0 0 var(--space-3);padding:12px 14px;border:1px solid var(--warning-line);border-left:3px solid var(--warning);border-radius:var(--radius-status);background:var(--warning-bg);color:var(--ink);font-size:14px;line-height:1.45;max-width:none}
+/* Walkthrough fixes batch 4 (UX-14): per-photo saved private photo list in Report edit mode. */
+.saved-proof-list{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:8px}
+.saved-proof-list[hidden]{display:none}
+.saved-proof-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--subtle);font-size:14px}
+.saved-proof-item.is-removed{opacity:.7;border-style:dashed}
+.saved-proof-label{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.saved-proof-item.is-removed .saved-proof-label{color:var(--muted);text-decoration:line-through}
+.saved-proof-item .text-button{flex:none;min-height:36px;padding:4px 8px}

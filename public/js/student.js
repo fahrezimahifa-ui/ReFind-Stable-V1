@@ -162,7 +162,7 @@ $(async function(){
     U.fillSelect('#r-category',refs.categories,'Select category');U.fillSelect('#r-location',refs.locations,'Select campus area');
     $('#r-date').attr('max',refs.campus_today);$('#found-next').append(U.deskCard(refs.pickup_desk));
     $('#photo-search-report-hint').prop('hidden',!visualEnabled);
-    let keepPublic=existing?(existing.photo_ids||[]).map(String):[],savedProof=existing?(existing.ownership_photo_ids||[]).map(String):[];
+    let keepPublic=existing?(existing.photo_ids||[]).map(String):[],savedProof=existing?(existing.ownership_photo_ids||[]).map(String):[],keepProof=[...savedProof];
     const busy=()=>$('#report-submit').prop('disabled',sending||publicUpload.busy||proofUpload.busy);
     // UX-12: improve upload-cap copy without touching pinned uploads.js, naming skipped files and reserving "additional" for when photos already exist.
     function enhanceUploadCap(uploader,totalLimit,savedCount){
@@ -184,7 +184,7 @@ $(async function(){
       return uploader;
     }
     const publicUpload=enhanceUploadCap(new PhotoUpload('#public-upload',()=>4-keepPublic.length,busy),4,()=>keepPublic.length);
-    const proofUpload=enhanceUploadCap(new PhotoUpload('#proof-upload',()=>2-($('#keep-proof').prop('checked')?savedProof.length:0),busy),2,()=>$('#keep-proof').prop('checked')?savedProof.length:0);
+    const proofUpload=enhanceUploadCap(new PhotoUpload('#proof-upload',()=>2-keepProof.length,busy),2,()=>keepProof.length);
     function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#lost-evidence').prop('hidden',!lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
       $('#report-intro').text(lost?'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.':'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.');$('#found-next').prop('hidden',lost||!!existing);$('#lost-next').prop('hidden',!lost||!!existing);if(existing)$('#report-type-note').removeClass('report-type-callout').text('The report type can’t be changed after a report is submitted.').prop('hidden',false);
       $('#r-location-label').text(lost?'Last seen campus area *':'Found campus area *');$('#r-date-label').text(lost?'Date lost *':'Date found *');
@@ -196,14 +196,40 @@ $(async function(){
     if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
       if(!$('#r-category').val())$('[data-error="category_id"]').text('The previous category is no longer offered. Choose a current one.').prop('hidden',false);
       existing.photos.forEach((photo,index)=>$('#saved-public').append($('<div>').addClass('upload-preview').append($('<img>').attr({src:photo,alt:'Saved public photo '+(index+1)}),$('<button>').attr({type:'button','aria-label':'Remove saved public photo '+(index+1)}).text('Remove saved').on('click',function(){keepPublic=keepPublic.filter(id=>id!==String(existing.photo_ids[index]));$(this).parent().remove();}))));
-      $('#saved-proof-count').text(savedProof.length+' private photos are saved for Building Management review.').prop('hidden',!savedProof.length);$('#saved-proof-choice').prop('hidden',!savedProof.length);if(savedProof.length)$('#proof-summary-hint').text('Optional · up to 2 photos including saved ones (JPEG, PNG or WebP, up to 10 MB each)');if(existing.photos.length)$('#public-upload').closest('details').prop('open',true);if(savedProof.length)$('#proof-upload').closest('details').prop('open',true);
+      function renderSavedProof(){
+        const list=$('#saved-proof-list').empty();
+        $('#keep-proof').prop('checked',keepProof.length>0);
+        if(!savedProof.length){$('#saved-proof-count').prop('hidden',true);list.prop('hidden',true);return;}
+        const countMsg=keepProof.length===0?'Saved private photos will be removed when you save changes.':keepProof.length===1?'1 private photo is saved for Building Management review.':keepProof.length+' private photos are saved for Building Management review.';
+        $('#saved-proof-count').text(countMsg).prop('hidden',false);
+        savedProof.forEach((photoId,index)=>{
+          const kept=keepProof.includes(photoId);
+          const item=$('<li>').addClass('saved-proof-item').toggleClass('is-removed',!kept);
+          const label=$('<span>').addClass('saved-proof-label').text('Saved private photo '+(index+1)+(kept?'':' · will be removed'));
+          const action=$('<button>').attr({type:'button','aria-label':(kept?'Remove':'Keep')+' saved private photo '+(index+1)}).addClass(kept?'text-button danger-text':'text-button').text(kept?'Remove':'Keep').on('click',()=>{
+            if(kept){keepProof=keepProof.filter(id=>id!==photoId);}
+            else{
+              if(keepProof.length+proofUpload.files.length>=2){proofUpload.status('Remove a new photo before keeping this saved private photo.',true);return;}
+              keepProof.push(photoId);
+            }
+            renderSavedProof();
+          });
+          list.append(item.append(label,action));
+        });
+        list.prop('hidden',false);
+      }
+      renderSavedProof();
+      $('#saved-proof-choice').prop('hidden',true);
+      if(savedProof.length)$('#proof-summary-hint').text('Optional · up to 2 photos including saved ones (JPEG, PNG or WebP, up to 10 MB each)');
+      if(existing.photos.length)$('#public-upload').closest('details').prop('open',true);
+      if(savedProof.length)$('#private-photo-section').prop('open',true);
     }else{$('#r-date').val(refs.campus_today);
       // Words from an unsuccessful Explore search become the starting item name; a linked Lost report below takes precedence.
       const searched=(params.get('q')||'').trim().slice(0,120);if(searched)$('#r-title').val(searched);
       // Prefill identifying context; the Found report keeps today's event date.
       if(validId(from)){try{const source=(await get('items.php',{id:from})).item;if(source.item_type==='LOST'&&source.can_report_found){$('#r-category').val(refs.categories.some(c=>String(c.id)===String(source.category_id))?source.category_id:'');$('#r-location').val(refs.locations.some(l=>String(l.id)===String(source.location_id))?source.location_id:'');$('#r-title').val(U.titleParts(source.title).display);$('#report-context').text('You are reporting that you found: '+U.titleParts(source.title).display+'. Describe what you actually found; the owner will be told about a possible match.').prop('hidden',false);}}catch{}}
     }
-    $('#keep-proof').on('change',function(){if(this.checked&&savedProof.length+proofUpload.files.length>2){this.checked=false;proofUpload.status('Remove new images before restoring saved proof.',true);}});
+    $('#keep-proof').on('change',function(){if(this.checked&&savedProof.length+proofUpload.files.length>2){this.checked=false;proofUpload.status('Remove new images before restoring saved proof.',true);return;}keepProof=this.checked?[...savedProof]:[];});
     $('[data-report-type]').on('click',function(){
       if(existing)return;
       type=$(this).attr('data-report-type');
@@ -216,7 +242,7 @@ $(async function(){
     updateReportMode();
     // Unsaved changes ask before leaving; text typed before a reload or ended session is kept in this tab.
     const reportDraftKey=()=>existing?'report:edit:'+edit:'report:'+type.toLowerCase();
-    const guard=U.guardUnsaved('#report-form',()=>[publicUpload.files.length,proofUpload.files.length,keepPublic.join(',')].join('|'));
+    const guard=U.guardUnsaved('#report-form',()=>[publicUpload.files.length,proofUpload.files.length,keepPublic.join(','),keepProof.join(',')].join('|'));
     const draft=U.takeDraft('report');if(draft){U.applyDraft(draft);U.notify('Your session ended, so we kept what you typed. Photos can’t be kept, so add any photos again.');}
     const autosave=U.autosaveForm('#report-form',reportDraftKey,{skipRestore:!!draft,onClear:()=>guard.reset()});
     U.onSessionExpired(()=>{autosave.clear();U.saveDraft('report','#report-form');});
@@ -254,7 +280,7 @@ $(async function(){
         time:$('#r-time').val(),
         clue:$('#r-clue').val().trim(),
         keep_photo_ids:JSON.stringify(keepPublic),
-        keep_ownership_ids:JSON.stringify(type==='LOST'&&$('#keep-proof').prop('checked')?savedProof:[])
+        keep_ownership_ids:JSON.stringify(type==='LOST'?keepProof:[])
       };
       Object.entries(values).forEach(([key,value])=>form.append(key,value));
       publicUpload.append(form,'photos');
