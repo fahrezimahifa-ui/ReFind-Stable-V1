@@ -164,7 +164,27 @@ $(async function(){
     $('#photo-search-report-hint').prop('hidden',!visualEnabled);
     let keepPublic=existing?(existing.photo_ids||[]).map(String):[],savedProof=existing?(existing.ownership_photo_ids||[]).map(String):[];
     const busy=()=>$('#report-submit').prop('disabled',sending||publicUpload.busy||proofUpload.busy);
-    const publicUpload=new PhotoUpload('#public-upload',()=>4-keepPublic.length,busy),proofUpload=new PhotoUpload('#proof-upload',()=>2-($('#keep-proof').prop('checked')?savedProof.length:0),busy);
+    // UX-12: improve upload-cap copy without touching pinned uploads.js, naming skipped files and reserving "additional" for when photos already exist.
+    function enhanceUploadCap(uploader,totalLimit,savedCount){
+      const orig=uploader.read.bind(uploader);
+      uploader.read=async function(selected){
+        const list=Array.from(selected||[]);
+        const prevNew=this.files.length,available=this.maximum()-prevNew;
+        const overflow=available>0&&list.length>available;
+        const skipped=overflow?list.slice(available).map(f=>f.name).filter(Boolean):[];
+        const oldMsg=overflow?'Only '+available+' additional photo(s) can fit.':'';
+        await orig(selected);
+        if(overflow&&this.root.find('.upload-status').text()===oldMsg){
+          const hasExisting=savedCount()>0||prevNew>0;
+          const tail='kept the first '+available+(skipped.length?' and skipped '+skipped.join(', '):'')+'.';
+          const next=hasExisting?'Only '+available+' additional '+(available===1?'photo':'photos')+' can fit — '+tail:'Up to '+totalLimit+' photos allowed — '+tail;
+          this.status(next,true);
+        }
+      };
+      return uploader;
+    }
+    const publicUpload=enhanceUploadCap(new PhotoUpload('#public-upload',()=>4-keepPublic.length,busy),4,()=>keepPublic.length);
+    const proofUpload=enhanceUploadCap(new PhotoUpload('#proof-upload',()=>2-($('#keep-proof').prop('checked')?savedProof.length:0),busy),2,()=>$('#keep-proof').prop('checked')?savedProof.length:0);
     function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#lost-evidence').prop('hidden',!lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
       $('#report-intro').text(lost?'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.':'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.');$('#found-next').prop('hidden',lost||!!existing);$('#lost-next').prop('hidden',!lost||!!existing);if(existing)$('#report-type-note').text('The report type can’t be changed after a report is submitted.').prop('hidden',false);
       $('#r-location-label').text(lost?'Last seen campus area *':'Found campus area *');$('#r-date-label').text(lost?'Date lost *':'Date found *');
@@ -175,7 +195,7 @@ $(async function(){
     if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
       if(!$('#r-category').val())$('[data-error="category_id"]').text('The previous category is no longer offered. Choose a current one.').prop('hidden',false);
       existing.photos.forEach((photo,index)=>$('#saved-public').append($('<div>').addClass('upload-preview').append($('<img>').attr({src:photo,alt:'Saved public photo '+(index+1)}),$('<button>').attr({type:'button','aria-label':'Remove saved public photo '+(index+1)}).text('Remove saved').on('click',function(){keepPublic=keepPublic.filter(id=>id!==String(existing.photo_ids[index]));$(this).parent().remove();}))));
-      $('#saved-proof-count').text(savedProof.length+' private photos are saved for Building Management review.').prop('hidden',!savedProof.length);$('#saved-proof-choice').prop('hidden',!savedProof.length);if(existing.photos.length)$('#public-upload').closest('details').prop('open',true);if(savedProof.length)$('#proof-upload').closest('details').prop('open',true);
+      $('#saved-proof-count').text(savedProof.length+' private photos are saved for Building Management review.').prop('hidden',!savedProof.length);$('#saved-proof-choice').prop('hidden',!savedProof.length);if(savedProof.length)$('#proof-summary-hint').text('Optional · up to 2 photos including saved ones (JPEG, PNG or WebP, up to 10 MB each)');if(existing.photos.length)$('#public-upload').closest('details').prop('open',true);if(savedProof.length)$('#proof-upload').closest('details').prop('open',true);
     }else{$('#r-date').val(refs.campus_today);
       // Words from an unsuccessful Explore search become the starting item name; a linked Lost report below takes precedence.
       const searched=(params.get('q')||'').trim().slice(0,120);if(searched)$('#r-title').val(searched);
@@ -213,7 +233,7 @@ $(async function(){
       };
       // Count Unicode characters, and focus the first error in the existing field order.
       check(Array.from($('#r-title').val().trim()).length>=3,'title','Use at least 3 characters for the item name.');
-      check($('#r-date').val()<=refs.campus_today,'date','The event date cannot be in the future.');
+      check($('#r-date').val()<=refs.campus_today,'date',type==='FOUND'?'Date found cannot be in the future.':'Date lost cannot be in the future.');
       check(Array.from($('#r-clue').val().trim()).length>=8,'clue','Give at least 8 characters so Building Management can verify the owner.');
       if(firstInvalidField)U.revealField(fields[firstInvalidField]);
       return !firstInvalidField;
@@ -334,6 +354,21 @@ $(async function(){
     let kept=(own?.ownership_photo_ids||[]).map(String),sending=false;
     const submitLabel=own?'Resubmit for review':'Submit claim';
     const upload=new PhotoUpload('#claim-upload',()=>2-($('#keep-claim-proof').prop('checked')?kept.length:0),()=>$('#claim-submit').prop('disabled',sending||upload.busy));
+    (() => {
+      const orig=upload.read.bind(upload);
+      upload.read=async function(selected){
+        const list=Array.from(selected||[]),prevNew=this.files.length,available=this.maximum()-prevNew;
+        const overflow=available>0&&list.length>available;
+        const skipped=overflow?list.slice(available).map(f=>f.name).filter(Boolean):[];
+        const oldMsg=overflow?'Only '+available+' additional photo(s) can fit.':'';
+        await orig(selected);
+        if(overflow&&this.root.find('.upload-status').text()===oldMsg){
+          const hasExisting=($('#keep-claim-proof').prop('checked')?kept.length:0)>0||prevNew>0;
+          const tail='kept the first '+available+(skipped.length?' and skipped '+skipped.join(', '):'')+'.';
+          this.status(hasExisting?'Only '+available+' additional '+(available===1?'photo':'photos')+' can fit — '+tail:'Up to 2 photos allowed — '+tail,true);
+        }
+      };
+    })();
     if(own){$('#claim-heading').text('Update your claim');$('#c-answer').val(own.ownership_answer);$('#c-lost').val(lost.some(r=>r.item_id===own.related_lost_item_id)?own.related_lost_item_id:'');
       const asked=own.claim_status==='WITHDRAWN'?'You withdrew this claim earlier. Check the details and send it again.':own.review_note||'Add more identifying detail before submitting again.';
       $('#claim-review-note').empty().append($('<strong>').text(own.claim_status==='WITHDRAWN'?'Withdrawn claim':'Building Management asked:'),$('<p>').text(asked)).prop('hidden',false);

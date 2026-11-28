@@ -17,20 +17,19 @@
     </section>
     <section class="form-card"><h2>2 · Where &amp; when</h2><div class="form-grid">
       <div class="field"><label for="r-location" id="r-location-label">Campus area *</label><select class="form-select" id="r-location" required></select><span class="field-error" data-error="location_id" hidden></span></div>
-      <div class="field"><label for="r-detail">Specific spot · optional</label><textarea class="form-control" id="r-detail" rows="2" maxlength="500" placeholder="Floor, room or nearby landmark"></textarea><span class="field-error" data-error="location_detail" hidden></span></div>
+      <div class="field"><label for="r-detail">Specific spot · optional</label><input class="form-control" id="r-detail" type="text" maxlength="500" placeholder="Floor, room or nearby landmark"><span class="field-error" data-error="location_detail" hidden></span></div>
       <div class="field"><label for="r-date" id="r-date-label">Event date *</label><input class="form-control" id="r-date" type="date" required><span class="field-error" data-error="date" hidden></span></div>
       <div class="field"><label for="r-time">Approximate time · optional</label><input class="form-control" id="r-time" type="time"><span class="hint">Leave blank if you do not know the time.</span><span class="field-error" data-error="time" hidden></span></div>
     </div></section>
     <details class="form-card optional-media" id="public-photo-section" open><summary>3 · Public item photos<span class="hint">Optional but recommended · up to 4 photos help others recognize the item</span></summary>
       <div id="saved-public" class="saved-media"></div><div class="upload-control" id="public-upload">
         <label class="upload-pick" for="r-photos"><span>Add public photos</span><span class="upload-choose">Choose photos</span><span class="upload-file-hint">Select or drop JPEG, PNG or WebP images</span><input class="upload-input" id="r-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-        <span class="hint">Up to 10 MB per input image. ReFind prepares smaller copies.</span><div class="upload-previews"></div><p class="upload-status" role="status"></p>
+        <span class="hint">Up to 10 MB per input image. ReFind prepares smaller copies.</span><p class="hint photo-search-report-hint" id="photo-search-report-hint" hidden>Public photos can also be found with photo search.</p><div class="upload-previews"></div><p class="upload-status" role="status"></p>
       </div><span class="field-error" data-error="photos" hidden></span>
     </details>
-    <p class="hint photo-search-report-hint" id="photo-search-report-hint" hidden>Public photos can also be found with photo search.</p>
     <section class="form-card private-card"><h2 id="private-heading">4 · Ownership details for Building Management</h2><p id="private-intro">This helps Building Management verify the owner and never appears on the public report.</p>
       <div class="field"><label for="r-clue" id="r-clue-label">A detail only the owner would know *</label><textarea class="form-control" id="r-clue" rows="3" maxlength="1000" required placeholder="For example, a small tear inside a pocket or a mark under the cover" aria-describedby="r-clue-hint"></textarea><span class="hint" id="r-clue-hint">At least 8 characters. Only Building Management sees it.</span><span class="field-error" data-error="clue" hidden></span></div>
-      <div id="lost-evidence"><details class="optional-media"><summary>Private photos<span class="hint">Optional · up to 2 photos including saved ones (JPEG, PNG or WebP, up to 10 MB each)</span></summary>
+      <div id="lost-evidence"><details class="optional-media" id="private-photo-section"><summary>Private photos<span class="hint" id="proof-summary-hint">Optional · up to 2 photos (JPEG, PNG or WebP, up to 10 MB each)</span></summary>
         <p id="saved-proof-count" hidden></p><label class="retain-choice" id="saved-proof-choice" hidden><input type="checkbox" id="keep-proof" checked> Keep saved private photos</label>
         <div class="upload-control" id="proof-upload"><label class="upload-pick" for="r-proof"><span>Add private photos</span><span class="upload-choose">Choose photos</span><span class="upload-file-hint">Select or drop JPEG, PNG or WebP images</span><input class="upload-input" id="r-proof" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="upload-previews"></div><p class="upload-status" role="status"></p></div>
       </details></div><span class="field-error" data-error="ownershipPhotos" hidden></span>

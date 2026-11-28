@@ -727,6 +727,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .photo-crop .photo-crop-note{color:rgb(235 241 255 / .88);font-size:13px}
 .photo-crop .photo-crop-error{color:#ffb4b4;font-size:14px}
 .photo-crop-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:6px}
+.photo-search-report-hint{margin:6px 0 0;max-width:none}
 .photo-search-report-hint[hidden]{display:none}
 @media(forced-colors:active){.photo-crop-box,.photo-crop-box [data-handle]{forced-color-adjust:none;border-color:Highlight;outline-color:Highlight}}
 /* Round 5 owner notes (B2), phones: thumbnails on top, + Add / × Clear as two half-width buttons below them, the mode text
