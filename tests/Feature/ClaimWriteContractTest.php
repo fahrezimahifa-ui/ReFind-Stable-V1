@@ -112,9 +112,9 @@ final class ClaimWriteContractTest extends TestCase
             $this->assertSame(['PENDING', $answer, (string) $lost, (string) $this->studentA, null, null, null], [$row['claim_status'], $row['ownership_answer'], (string) $row['related_lost_item_id'], (string) $row['claimant_user_id'], $row['reviewed_by_user_id'], $row['review_note'], $row['reviewed_at']]);
             $this->assertSame('VERIFICATION', $this->itemStatus($found));
             $this->assertSame('OPEN', $this->itemStatus($lost), 'Linked Lost status is untouched by submit');
-            $expected = [[$this->studentB, 'STATUS_CHANGED', 'Claim review', 'Your report is now: Claim review.', $found, null], [$this->studentA, 'CLAIM_SUBMITTED', 'Claim submitted', 'Your identifying detail was sent to Building Management for manual review.', $found, $claim]];
+            $expected = [[$this->studentB, 'STATUS_CHANGED', 'Claim review', 'Someone submitted a claim for your Found report "Grey wireless keyboard". Building Management is reviewing it — if you still have the item, please drop it off at the Building Management desk.', $found, null]];
             foreach ($this->bms as $staff) {
-                $expected[] = [$staff, 'CLAIM_QUEUED', 'New claim to review', 'An ownership claim is waiting for review.', $found, $claim];
+                $expected[] = [$staff, 'CLAIM_QUEUED', 'New claim to review', 'An ownership claim for "Grey wireless keyboard" is waiting for review.', $found, $claim];
             }
             $this->assertSame($expected, $this->notificationsSince($n));
             $this->assertSame([[$found, 'VERIFICATION', 'Ownership claims are awaiting manual review by Building Management.', $this->studentA]], $this->historySince($h));
@@ -161,8 +161,7 @@ final class ClaimWriteContractTest extends TestCase
             $this->assertCount(1, $this->rows('SELECT claim_photo_id FROM claim_photos WHERE claim_id=?', [$claim]));
             $titles = array_map(fn ($x) => [$x[1], $x[2]], $this->notificationsSince($n));
             $this->assertSame(['STATUS_CHANGED', 'Claim review'], $titles[0]);
-            $this->assertSame(['CLAIM_SUBMITTED', 'Claim resubmitted'], $titles[1]);
-            $this->assertSame(array_fill(0, count($this->bms), ['CLAIM_QUEUED', 'Claim resubmitted for review']), array_slice($titles, 2));
+            $this->assertSame(array_fill(0, count($this->bms), ['CLAIM_QUEUED', 'Claim resubmitted for review']), array_slice($titles, 1));
 
             // NEED_MORE_INFO resubmission: replace evidence; old file removed only after commit; reviewer fields reset.
             $this->admin->exec("UPDATE claims SET claim_status='NEED_MORE_INFO',reviewed_by_user_id={$this->bm},review_note='Synthetic request for detail',reviewed_at=UTC_TIMESTAMP() WHERE claim_id=$claim");
@@ -267,7 +266,8 @@ final class ClaimWriteContractTest extends TestCase
             unset($operation);
             $claims = $this->rows('SELECT claim_id FROM claims WHERE item_id=?', [$found]);
             $this->assertCount(1, $claims, 'exactly one committed claim');
-            $this->assertCount(1, $this->rows("SELECT notification_id FROM notifications WHERE notification_id>? AND notification_type='CLAIM_SUBMITTED'", [$n]));
+            $this->assertCount(0, $this->rows("SELECT notification_id FROM notifications WHERE notification_id>? AND notification_type='CLAIM_SUBMITTED'", [$n]));
+            $this->assertCount(count($this->bms), $this->rows("SELECT notification_id FROM notifications WHERE notification_id>? AND notification_type='CLAIM_QUEUED'", [$n]));
             $photo = $this->rows('SELECT file_path FROM claim_photos WHERE claim_id=?', [$claims[0]['claim_id']]);
             $this->assertCount(1, $photo);
             $this->assertFileExists(Workspace::media().'/'.$photo[0]['file_path']);

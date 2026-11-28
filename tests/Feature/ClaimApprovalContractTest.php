@@ -81,10 +81,13 @@ final class ClaimApprovalContractTest extends TestCase
             $this->assertCount(1, $handovers);
             $this->assertSame([$handover, 'PENDING', '38', (string) $this->bm, 'Awaiting a pickup appointment.', null, null], [(string) $handovers[0]['handover_id'], $handovers[0]['handover_status'], (string) $handovers[0]['pickup_location_id'], (string) $handovers[0]['handled_by_user_id'], $handovers[0]['notes'], $handovers[0]['scheduled_at'], $handovers[0]['completed_at']]);
             $this->assertSame([
-                [$this->studentB, 'STATUS_CHANGED', 'Ready for pickup', 'Your report is now: Ready for pickup.', $found, null],
-                [$c, 'CLAIM_REJECTED', 'Claim closed', 'Another ownership claim was verified by Building Management.', $found, $loser],
+                [$this->studentB, 'STATUS_CHANGED', 'Ready for pickup', 'Owner verified by Building Management for "Phase six synthetic report" — they will arrange pickup with the owner.', $found, null],
+                [$c, 'CLAIM_REJECTED', 'Claim closed', 'Another ownership claim for "Phase six synthetic report" was verified by Building Management.', $found, $loser],
                 [$this->studentA, 'CLAIM_APPROVED', 'Claim approved', self::NOTE, $found, $winner],
             ], $this->notificationsSince($n));
+            if (\App\Support\ClaimStages::has('notifications')) {
+                $this->assertSame([], $this->rows("SELECT notification_id FROM notifications WHERE claim_id IN (?,?) AND notification_type='CLAIM_QUEUED' AND is_read=0", [$winner, $loser]));
+            }
             $this->assertSame([
                 [$found, 'HANDOVER', 'Ownership verified by Building Management. Item is ready for pickup.', $this->bm],
                 [$neighbour, 'OPEN', 'No current matching suggestions.', $this->bm],
@@ -141,7 +144,7 @@ final class ClaimApprovalContractTest extends TestCase
             $this->assertSame(['POTENTIAL_MATCH', 'POTENTIAL_MATCH'], [$this->itemStatus($unrelatedLost), $this->itemStatus($unrelatedFound)]);
             $notes = $this->notificationsSince($n);
             $this->assertSame([$this->studentB, 'STATUS_CHANGED', 'Ready for pickup'], array_slice($notes[0], 0, 3));
-            $this->assertSame([$this->studentA, 'CLAIM_REJECTED', 'Other claims closed', '1 other claim(s) that used the same Lost report were closed because this claim was approved.', $found, $legacy], $notes[1]);
+            $this->assertSame([$this->studentA, 'CLAIM_REJECTED', 'Other claims closed', '1 other claim(s) that used the same Lost report were closed because your claim for "Grey keyboard found" was approved.', $found, $legacy], $notes[1]);
             $this->assertSame([$this->studentA, 'CLAIM_APPROVED', 'Claim approved'], array_slice($notes[2], 0, 3));
             $this->assertCount(3, $notes, 'Lost owner gets no separate status notification; legacy loser gets none of its own');
             $this->invariants();

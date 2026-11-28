@@ -145,9 +145,12 @@ final class ClaimService
                 if ($prior === 'VERIFICATION') {
                     $this->effects->history($found, $actor, $existing ? 'Ownership claim updated for review.' : 'Ownership claim submitted for review.');
                 }
-                $this->effects->notify($actor, 'CLAIM_SUBMITTED', $existing ? 'Claim resubmitted' : 'Claim submitted', 'Your identifying detail was sent to Building Management for manual review.', $itemId, $claimId);
+                if ($existing) {
+                    $this->effects->markClaimQueuedRead([$claimId]);
+                }
+                $title = mb_substr(trim((string) $found['title']), 0, 120);
                 foreach ($this->effects->activeBmIds() as $staff) {
-                    $this->effects->notify($staff, 'CLAIM_QUEUED', $existing ? 'Claim resubmitted for review' : 'New claim to review', $existing ? 'A claimant updated their ownership details.' : 'An ownership claim is waiting for review.', $itemId, $claimId);
+                    $this->effects->notify($staff, 'CLAIM_QUEUED', $existing ? 'Claim resubmitted for review' : 'New claim to review', $existing ? 'A claimant updated their ownership details for "'.$title.'".' : 'An ownership claim for "'.$title.'" is waiting for review.', $itemId, $claimId);
                 }
 
                 return ['id' => (string) $claimId, 'resubmitted' => $existing !== null];
@@ -182,6 +185,7 @@ final class ClaimService
                     throw new ContractError('Only a claim that is still under review can be withdrawn.', 409, 'state_conflict');
                 }
                 $db->update("UPDATE claims SET claim_status='WITHDRAWN' WHERE claim_id=?", [(int) $claim->claim_id]);
+                $this->effects->markClaimQueuedRead([(int) $claim->claim_id]);
                 $remaining = (int) $db->selectOne("SELECT COUNT(*) AS n FROM claims WHERE item_id=? AND claim_status IN ('PENDING','NEED_MORE_INFO')", [$itemId])->n;
                 if ($found['status_code'] === 'VERIFICATION' && $remaining === 0) {
                     $this->effects->settleIdle($found, $actor, 'Ownership claim withdrawn by the claimant.');

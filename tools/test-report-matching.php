@@ -178,11 +178,34 @@ try {
             $s->execute([$lock]);
         }
     };
+    $itemTitles = array_column($admin->query('SELECT item_id,title FROM items')->fetchAll(PDO::FETCH_ASSOC), 'title', 'item_id');
+    $notifTitles = [];
+    $lastOracleNotif = (int) $admin->query('SELECT COALESCE(MAX(notification_id),0) FROM notifications')->fetchColumn();
     $expected = [];
     foreach ($steps as $index => [$owner,$data]) {
         $startOperation('native_reference_replay_'.($index + 1).'_'.$data['action']);
         $reference($owner, $data);
-        $expected[] = $canonical();
+        foreach ($admin->query('SELECT item_id,title FROM items')->fetchAll(PDO::FETCH_ASSOC) as $itemRow) {
+            $itemTitles[(int) $itemRow['item_id']] = $itemRow['title'];
+        }
+        foreach ($admin->query('SELECT notification_id,item_id FROM notifications WHERE notification_id>'.$lastOracleNotif.' ORDER BY notification_id')->fetchAll(PDO::FETCH_ASSOC) as $nRow) {
+            $lastOracleNotif = (int) $nRow['notification_id'];
+            if ($nRow['item_id'] !== null && isset($itemTitles[(int) $nRow['item_id']])) {
+                $notifTitles[(int) $nRow['notification_id']] = mb_substr(trim((string) $itemTitles[(int) $nRow['item_id']]), 0, 120);
+            }
+        }
+        $snap = $canonical();
+        // UX-27: Laravel omits self-echo REPORT_SUBMITTED / REPORT_DELETED alerts and embeds item titles in match alerts.
+        $oracleNotifs = $admin->query('SELECT notification_id,user_id,notification_type,title,message,item_id,claim_id,is_read FROM notifications ORDER BY notification_id')->fetchAll(PDO::FETCH_ASSOC);
+        $snap['notifications'] = array_values(array_map(function ($n) use ($notifTitles) {
+            if ($n['notification_type'] === 'STATUS_CHANGED' && $n['message'] === 'A report that may match yours was added. Open it to compare the details; ownership is not verified yet.' && isset($notifTitles[(int) $n['notification_id']])) {
+                $n['message'] = 'A report that may match "'.$notifTitles[(int) $n['notification_id']].'" was added. Open it to compare the details; ownership is not verified yet.';
+            }
+            unset($n['notification_id']);
+
+            return $n;
+        }, array_filter($oracleNotifs, fn ($n) => ! in_array($n['notification_type'], ['REPORT_SUBMITTED', 'REPORT_DELETED'], true))));
+        $expected[] = $snap;
     }
     $startOperation('restore_controlled_before_laravel_replay');
     AcademicSnapshot::restore($admin, $controlled);
@@ -209,7 +232,7 @@ try {
             $check('unchanged pairing does not repeat notification', count($actual['notifications']) === count($expected[0]['notifications']));
         }
         if ($index === 4) {
-            $check('deletion retains prior alerts with nullable item and sends owner-only deletion', count(array_filter($actual['notifications'], fn ($n) => $n['notification_type'] === 'REPORT_DELETED' && (int) $n['user_id'] === 1 && $n['item_id'] === null)) === 1);
+            $check('deletion retains prior alerts with nullable item and embedded title without self-echo', count(array_filter($actual['notifications'], fn ($n) => $n['notification_type'] === 'STATUS_CHANGED' && (int) $n['user_id'] === 1 && $n['item_id'] === null && str_contains($n['message'], 'Amber cobalt copper glass crystal'))) >= 1 && count(array_filter($actual['notifications'], fn ($n) => $n['notification_type'] === 'REPORT_DELETED')) === 0);
         }
         if ($index === $rescoreStep) {
             $prior = $rescoredPair($beforeRescore['matches']);
@@ -291,7 +314,7 @@ try {
     unset($op);
     $newItems = array_values(array_diff(array_map('intval', $admin->query('SELECT item_id FROM items')->fetchAll(PDO::FETCH_COLUMN)), $priorItems));
     $check('acknowledgement-loss commit created exactly one report', count($newItems) === 1);
-    $check('committed report notification not duplicated', (int) $admin->query("SELECT COUNT(*) FROM notifications WHERE notification_type='REPORT_SUBMITTED'")->fetchColumn() === 1);
+    $check('committed report notification not duplicated', (int) $admin->query("SELECT COUNT(*) FROM notifications WHERE notification_type='REPORT_SUBMITTED'")->fetchColumn() === 0 && (int) $admin->query('SELECT COUNT(*) FROM notifications WHERE item_id='.(int) $newItems[0]." AND notification_type='STATUS_CHANGED'")->fetchColumn() === 1);
     $s = $admin->prepare("SELECT COUNT(*) FROM item_status_history WHERE item_id=? AND note='Report submitted.'");
     $s->execute([$newItems[0]]);
     $check('committed report history not duplicated', (int) $s->fetchColumn() === 1);

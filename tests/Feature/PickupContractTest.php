@@ -226,7 +226,7 @@ final class PickupContractTest extends TestCase
             $this->assertCount(2, $this->rows('SELECT item_id FROM items WHERE item_id IN (?,?) AND resolved_at IS NOT NULL', [$found, $lost]));
             $this->assertSame([[$found, 'RESOLVED', 'Verified item returned; handover completed.', $this->bm], [$lost, 'RESOLVED', 'Verified item returned; handover completed.', $this->bm]], $this->historySince($h));
             $notes = $this->notificationsSince($n);
-            $this->assertSame([$this->studentB, 'STATUS_CHANGED', 'Returned', 'Your report is now: Returned.', $found, null], $notes[0]);
+            $this->assertSame([$this->studentB, 'STATUS_CHANGED', 'Returned', 'Your Found report "Grey keyboard found" has been returned to its verified owner.', $found, null], $notes[0]);
             $this->assertSame([[$bm2, 'HANDOVER_COMPLETE', 'Item returned'], [$this->studentA, 'HANDOVER_COMPLETE', 'Item returned']], array_map(fn ($x) => array_slice($x, 0, 3), array_slice($notes, 1)));
             $this->assertCount(3, $notes);
             $this->asUser($this->bm);
@@ -277,7 +277,7 @@ final class PickupContractTest extends TestCase
             $note = 'Pickup released by Building Management; the report is available again.';
             $this->assertSame([[$found, 'OPEN', $note, $this->bm], [$lost, 'OPEN', $note, $this->bm]], $this->historySince($h));
             $this->assertSame([
-                [$this->studentB, 'STATUS_CHANGED', 'Reported', 'Your report is now: Reported.', $found, null],
+                [$this->studentB, 'STATUS_CHANGED', 'Reported', 'Your Found report "Grey keyboard found" is now Reported and available again.', $found, null],
                 [$this->studentA, 'HANDOVER_RELEASE', 'Pickup released', 'BM #'.$this->bm.' release. Before: SCHEDULED / location 38 / '.$iso.'. After: RELEASED / location none / unscheduled. Reason: '.$reason, $found, $claim],
             ], $this->notificationsSince($n));
             // Release is final for that claimant; the Found report is claimable again by others.
