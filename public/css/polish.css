@@ -856,3 +856,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .bm-person-meta{display:flex;flex-direction:column;gap:2px;max-width:100%;font-size:13.5px;line-height:1.4;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
 .bm-person-email{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 .bm-person-email:hover,.bm-person-email:focus-visible{color:var(--primary-hover)}
+/* Walkthrough fixes batch 6 (UX-11): clean opt-out checkbox below Found private clue when plain items have no hidden mark. */
+.found-no-clue{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 8px;padding:4px 0;color:var(--ink);font-size:14.5px;font-weight:500;cursor:pointer}
+.found-no-clue[hidden]{display:none}
+.found-no-clue input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--primary)}

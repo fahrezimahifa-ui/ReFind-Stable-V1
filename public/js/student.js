@@ -273,15 +273,16 @@ $(async function(){
     }
     const publicUpload=enhanceUploadCap(new PhotoUpload('#public-upload',()=>4-keepPublic.length,busy),4,()=>keepPublic.length);
     const proofUpload=enhanceUploadCap(new PhotoUpload('#proof-upload',()=>2-keepProof.length,busy),2,()=>keepProof.length);
-    function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#lost-evidence').prop('hidden',!lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
+    function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#found-no-clue-wrap').prop('hidden',lost);$('#r-clue').prop('required',lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
       $('#report-intro').text(lost?'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.':'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.');$('#found-next').prop('hidden',lost||!!existing);$('#lost-next').prop('hidden',!lost||!!existing);if(existing)$('#report-type-note').removeClass('report-type-callout').text('The report type can’t be changed after a report is submitted.').prop('hidden',false);
       $('#r-location-label').text(lost?'Last seen campus area *':'Found campus area *');$('#r-date-label').text(lost?'Date lost *':'Date found *');
       $('#private-heading').text(lost?'4 · Ownership details for Building Management':'4 · Private clue for Building Management');
-      $('#private-intro').text(lost?'This helps Building Management verify that you are the owner and never appears on the public report. Private photos are visible to Building Management only.':'Note one detail that only the real owner would know, such as a mark or something inside. Building Management uses it to check claims; it never appears publicly.');
-      $('#r-clue-label').text(lost?'A detail only the owner would know *':'A detail the owner should be able to describe *');
-      $('#report-visibility-private').text(lost?'Ownership details and private photos are seen only by Building Management.':'Your private clue is seen only by Building Management.');
+      $('#private-intro').text(lost?'This helps Building Management verify that you are the owner and never appears on the public report. Private photos are visible to Building Management only.':'Add a detail only the real owner would know, attach up to 2 private photos, or confirm there is no hidden mark. Building Management uses this to verify claims; it never appears publicly.');
+      $('#r-clue-label').text(lost?'A detail only the owner would know *':'A detail the owner should be able to describe');
+      $('#r-clue-hint').text(lost?'At least 8 characters. Only Building Management sees it.':'At least 8 characters, or attach a private photo or check "No hidden mark visible" below. Only Building Management sees it.');
+      $('#report-visibility-private').text(lost?'Ownership details and private photos are seen only by Building Management.':'Your private clue and any private photos are seen only by Building Management.');
       if(!existing)history.replaceState(null,'',app.base+'report.html?'+query({type:type.toLowerCase(),from:validId(from)?from:''}));}
-    if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
+    if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue||'');$('#r-no-clue').prop('checked',type==='FOUND'&&!existing.private_clue&&!savedProof.length);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
       if(!$('#r-category').val())$('[data-error="category_id"]').text('The previous category is no longer offered. Choose a current one.').prop('hidden',false);
       existing.photos.forEach((photo,index)=>$('#saved-public').append($('<div>').addClass('upload-preview').append($('<img>').attr({src:photo,alt:'Saved public photo '+(index+1)}),$('<button>').attr({type:'button','aria-label':'Remove saved public photo '+(index+1)}).text('Remove saved').on('click',function(){keepPublic=keepPublic.filter(id=>id!==String(existing.photo_ids[index]));$(this).parent().remove();}))));
       function renderSavedProof(){
@@ -321,16 +322,17 @@ $(async function(){
     $('[data-report-type]').on('click',function(){
       if(existing)return;
       type=$(this).attr('data-report-type');
-      if(type==='FOUND'&&proofUpload.files.length){proofUpload.clear();$('#report-type-note').addClass('report-type-callout').text('Your private photos were removed: Found reports use a private clue, not ownership photos.').prop('hidden',false);}
-      else if(type==='FOUND'){proofUpload.clear();$('#report-type-note').removeClass('report-type-callout').prop('hidden',true);}
-      else $('#report-type-note').removeClass('report-type-callout').prop('hidden',true);
+      if(type==='LOST')$('#r-no-clue').prop('checked',false);
+      $('#report-type-note').removeClass('report-type-callout').prop('hidden',true);
       updateReportMode();
       autosave.syncKey(reportDraftKey());
     });
+    $('#r-clue').on('input',()=>{if($('#r-clue').val().trim())$('#r-no-clue').prop('checked',false);});
+    $('#r-no-clue').on('change',()=>{if($('#r-no-clue').prop('checked')&&!$('#r-clue').val().trim()){$('[data-error="clue"]').prop('hidden',true);$('#r-clue').removeAttr('aria-invalid');}});
     updateReportMode();
     // Unsaved changes ask before leaving; text typed before a reload or ended session is kept in this tab.
     const reportDraftKey=()=>existing?'report:edit:'+edit:'report:'+type.toLowerCase();
-    const guard=U.guardUnsaved('#report-form',()=>[publicUpload.files.length,proofUpload.files.length,keepPublic.join(','),keepProof.join(',')].join('|'));
+    const guard=U.guardUnsaved('#report-form',()=>[publicUpload.files.length,proofUpload.files.length,keepPublic.join(','),keepProof.join(','),$('#r-no-clue').prop('checked')?'1':'0'].join('|'));
     const draft=U.takeDraft('report');if(draft){U.applyDraft(draft);U.notify('Your session ended, so we kept what you typed. Photos can’t be kept, so add any photos again.');}
     const autosave=U.autosaveForm('#report-form',reportDraftKey,{skipRestore:!!draft,onClear:()=>guard.reset()});
     U.onSessionExpired(()=>{autosave.clear();U.saveDraft('report','#report-form');});
@@ -362,8 +364,14 @@ $(async function(){
       if(!locVal)fail('location_id',missingMessages.location_id,true);
       if(!dateVal)fail('date',missingMessages.date,true);
       else if(dateVal>refs.campus_today)fail('date',type==='FOUND'?'Date found cannot be in the future.':'Date lost cannot be in the future.');
-      if(!clueVal)fail('clue',missingMessages.clue,true);
-      else if(Array.from(clueVal).length<8)fail('clue','Give at least 8 characters so Building Management can verify the owner.');
+      if(type==='LOST'){
+        if(!clueVal)fail('clue',missingMessages.clue,true);
+        else if(Array.from(clueVal).length<8)fail('clue','Give at least 8 characters so Building Management can verify the owner.');
+      }else{
+        const hasProof=keepProof.length+proofUpload.files.length>0,noMark=$('#r-no-clue').prop('checked');
+        if(clueVal&&Array.from(clueVal).length<8)fail('clue','Give at least 8 characters for the private clue, or clear it and attach a private photo or check "No hidden mark visible".');
+        else if(!clueVal&&!hasProof&&!noMark)fail('clue','Enter a private clue, attach a private photo, or check "No hidden mark visible".',true);
+      }
       if(errorCount){
         const summary=nonRequired?'Please fix '+U.plural(errorCount,'field')+' highlighted below.':'Please fix '+U.plural(errorCount,'required field')+' highlighted below.';
         $('#form-feedback').removeClass('success').attr('role','alert').text(summary).prop('hidden',false);
@@ -387,11 +395,12 @@ $(async function(){
         time:$('#r-time').val(),
         clue:$('#r-clue').val().trim(),
         keep_photo_ids:JSON.stringify(keepPublic),
-        keep_ownership_ids:JSON.stringify(type==='LOST'?keepProof:[])
+        keep_ownership_ids:JSON.stringify(keepProof)
       };
       Object.entries(values).forEach(([key,value])=>form.append(key,value));
+      if(type==='FOUND'&&$('#r-no-clue').prop('checked')&&!$('#r-clue').val().trim())form.append('no_hidden_mark','1');
       publicUpload.append(form,'photos');
-      if(type==='LOST')proofUpload.append(form,'ownershipPhotos');
+      proofUpload.append(form,'ownershipPhotos');
       return form;
     }
     $('#report-form').on('submit',async function(event){

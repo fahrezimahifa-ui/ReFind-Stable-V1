@@ -24,16 +24,19 @@ final class ReportService
         throw new ContractError($message, 422, 'validation_error', [$key => $message]);
     }
 
-    private function values(array $data): array
+    private function values(array $data, string $type): array
     {
         $title = Contract::text($data, 'title', 120);
         $description = Contract::text($data, 'description', 2000);
-        $clue = Contract::text($data, 'clue', 1000);
+        $clue = Contract::text($data, 'clue', 1000, false);
         if (mb_strlen($title) < 3) {
             $this->field('title', 'Use at least 3 characters for the item name.');
         }
-        if (mb_strlen($clue) < 8) {
+        if ($type === 'LOST' && mb_strlen($clue) < 8) {
             $this->field('clue', 'Give at least 8 characters so Building Management can verify the owner.');
+        }
+        if ($type === 'FOUND' && $clue !== '' && mb_strlen($clue) < 8) {
+            $this->field('clue', 'Give at least 8 characters for the private clue, or clear it and attach a private photo or check "No hidden mark visible".');
         }
         $category = Contract::id($data['category_id'] ?? null);
         $location = Contract::id($data['location_id'] ?? null);
@@ -57,7 +60,7 @@ final class ReportService
             $this->field('time', 'Enter a valid time or leave it unknown.');
         }
 
-        return [$title, $description, $category, $location, Contract::text($data, 'location_detail', 500, false), $date, $time !== '' ? $time.':00' : null, $clue];
+        return [$title, $description, $category, $location, Contract::text($data, 'location_detail', 500, false), $date, $time !== '' ? $time.':00' : null, $clue !== '' ? $clue : null];
     }
 
     private function files(Request $r, string $key, int $limit): array
@@ -124,7 +127,7 @@ return $ids;
         if ($original) {
             $this->repo->requireEditableItem($user, $original);
         }
-        Contract::allowed($data, ['action', 'id', 'type', 'title', 'description', 'category_id', 'location_id', 'location_detail', 'date', 'time', 'clue', 'keep_photo_ids', 'keep_ownership_ids', 'visual_opt_in', '_csrf']);
+        Contract::allowed($data, ['action', 'id', 'type', 'title', 'description', 'category_id', 'location_id', 'location_detail', 'date', 'time', 'clue', 'no_hidden_mark', 'keep_photo_ids', 'keep_ownership_ids', 'visual_opt_in', '_csrf']);
         Contract::allowed($request->files->all(), ['photos', 'ownershipPhotos']);
         $type = $original['item_type'] ?? strtoupper(Contract::text($data, 'type', 10));
         if (! in_array($type, ['LOST', 'FOUND'], true)) {
@@ -133,14 +136,19 @@ return $ids;
         if ($original && isset($data['type']) && strtoupper(Contract::text($data, 'type', 10)) !== $type) {
             throw new ContractError('Report type cannot change during edit.', 409);
         }
-        $values = $action === 'delete' ? null : $this->values($data);
+        $rawMark = $data['no_hidden_mark'] ?? '';
+        if (! is_scalar($rawMark) || ! in_array((string) $rawMark, ['', '0', '1', 'false', 'true', 'on'], true)) {
+            $this->field('clue', 'Invalid hidden-mark option.');
+        }
+        $noHiddenMark = in_array((string) $rawMark, ['1', 'true', 'on'], true);
+        $values = $action === 'delete' ? null : $this->values($data, $type);
         $public = $action === 'delete' ? [] : $this->files($request, 'photos', 4);
         $proof = $action === 'delete' ? [] : $this->files($request, 'ownershipPhotos', 2);
         if (isset($data['visual_opt_in'])) {
             $this->field('visual_opt_in', 'Visual indexing is unavailable.');
         }
-        if ($type === 'FOUND' && $proof) {
-            $this->field('ownershipPhotos', 'Found reports use a private clue, not Lost ownership photos.');
+        if ($action === 'create' && $type === 'FOUND' && $values[7] === null && count($proof) === 0 && ! $noHiddenMark) {
+            $this->field('clue', 'Enter a private clue, attach a private photo, or check "No hidden mark visible".');
         }
         $operation = $this->journal->create();
         $started = false;
@@ -157,7 +165,7 @@ return $ids;
             }
             $started = true;
 
-            return $this->writes->run($operation, function (WriteContext $context) use ($user, $data, $action, $id, $type, $values, $staged, $operation) {
+            return $this->writes->run($operation, function (WriteContext $context) use ($user, $data, $action, $id, $type, $values, $noHiddenMark, $staged, $operation) {
                 $db = $context->connection;
                 $ids = array_map(fn ($x) => (int) $x->item_id, $db->select('SELECT item_id FROM items WHERE item_type<>?', [$type]));
                 if ($id) {
@@ -189,8 +197,8 @@ return $ids;
                     if (count($keepPublic) + count($staged['ITEM']) > 4 || count($keepProof) + count($staged['OWNERSHIP']) > 2) {
                         $this->field('photos', 'Use at most 4 public photos and 2 ownership photos including retained files.');
                     }
-                    if ($type === 'FOUND' && $keepProof) {
-                        $this->field('ownershipPhotos', 'Found reports do not contain Lost evidence.');
+                    if ($type === 'FOUND' && $clue === null && count($keepProof) + count($staged['OWNERSHIP']) === 0 && ! $noHiddenMark) {
+                        $this->field('clue', 'Enter a private clue, attach a private photo, or check "No hidden mark visible".');
                     }
                     $created = ! $id;
                     if ($created) {
