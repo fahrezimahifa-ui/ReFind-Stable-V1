@@ -89,7 +89,7 @@ $(async function () {
     $('#bm-title').text('Review Queue'); // matches the nav item; the tabs and intro name the section
     $('#bm-intro').text(tab === 'handover' ? 'Arrange pickup, update appointments, and record the return to a verified owner.' : tab === 'reports' ? 'Check reports and choose the next available step.' : claimsReadOnly ? 'Review claim details and ownership evidence.' : 'Compare the identifying details, then record your decision.');
     $('#queue-title').text(tab === 'claims' ? 'Claims' : tab === 'reports' ? 'Reports' : 'Pickups');
-    $('#bm-search').attr('placeholder', tab === 'claims' ? 'Search item, claimant or area' : tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or pickup area');
+    $('#bm-search').attr('placeholder', tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or area');
     $('[data-bm-tab]').each(function () { const active = $(this).attr('data-bm-tab') === tab; $(this).toggleClass('active', active).attr('aria-pressed', String(active)); });
   }
   // A labelled row of photo thumbnails; each opens large. Public photos pass U.thumbUrl so the row loads card-sized copies.

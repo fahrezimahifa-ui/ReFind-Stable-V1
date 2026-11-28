@@ -37,7 +37,7 @@ $(async function(){
     const statusCodes=refs.statuses.map(s=>s.code),categoryIds=refs.filter_categories.map(c=>String(c.id)),locationIds=refs.filter_locations.map(l=>String(l.id));
     let type=(params.get('type')||'').toUpperCase(),currentPage=validPage(params.get('page')),request=0,timer;
     if(!['LOST','FOUND'].includes(type))type='';
-    U.fillSelect('#filter-category',refs.filter_categories,'All categories');U.fillSelect('#filter-location',refs.filter_locations,'All campus areas');U.fillSelect('#filter-status',refs.statuses,'Active reports','code','name');
+    U.fillSelect('#filter-category',refs.filter_categories,'All categories');U.fillSelect('#filter-location',refs.filter_locations,'All areas');U.fillSelect('#filter-status',refs.statuses,'Active reports','code','name');
     // Unknown URL values are dropped instead of being written back as "null".
     const status=(params.get('status')||'').toUpperCase(),date=params.get('date')||'';
     $('#filter-q').val(params.get('q')||'');$('#filter-category').val(categoryIds.includes(params.get('category_id'))?params.get('category_id'):'');$('#filter-location').val(locationIds.includes(params.get('location_id'))?params.get('location_id'):'');$('#filter-status').val(statusCodes.includes(status)?status:'');$('#filter-date').val(/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'');
