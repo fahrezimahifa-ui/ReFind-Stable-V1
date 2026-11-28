@@ -123,7 +123,7 @@ erDiagram
 | `schema-final.php selftest` | All checks passed. |
 | Test (`phase8-dev`) migration | up, down, up again: the data digest equalled the pre-migration digest every time. The old definitions came back exactly after down. A pre-migration snapshot and a migrated snapshot both restored. 12 claims gave 20 history rows (12 submissions, 8 BM notes). Record: `evidence\schema-final-20261128\test-migration.json`. |
 | Full regression on migrated Test | Passed all 29 steps of `verify-candidate.py --browser`: PHPUnit on the migrated clean snapshot `f8e0bace…`, the static checks and grant audit, and the HTTP, security, photo-search and browser suites. Test's state was restored identical afterwards. A first run stopped at the 2 GiB memory floor (environment); the rerun passed. Evidence: `evidence\phase8\candidate-20261128T042953Z`; log: `evidence\schema-final-20261128\full_regression-2.log`. |
-| Stable (`demo`) | Migrates with the Stable 1.5.0 promotion, on the owner's go-ahead. |
+| Stable (`demo`) | Migrated with the Stable 1.5.0 promotion (28 Nov, tag `refind-laravel-stable-1.5.0` on `0e93c31`). The data digest over the original columns was unchanged; 23 claims and 17 review notes gave 40 history rows; every unaltered table and all private media were identical. Then 59 HTTP, 13 photo-search, 26 navigation and 24 page checks passed. Evidence: `evidence\stable\promotion-1.5.0-20261128T060039Z`. |
 
 ## 7. Not wired yet (after the freeze)
 
