@@ -328,7 +328,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 
 /* ---- Stable round 3 (22 Nov 2026): labels lead their values. Owner request; supersedes batch 4's "values keep the
    emphasis". A label reads first (ink, 700); its value follows (regular, softer ink); a missing value reads as missing. */
-:root{--value:#33405a;--empty:#66738c}
+:root{--value:#33405a;--empty:#56637a}
 :root[data-theme="dark"]{--value:#d3dcef;--empty:#9fadc6}
 .detail-meta dt,.bm-detail .bm-field-label,.bm-detail .bm-block h3,.bm-detail .bm-evidence-section h3{color:var(--ink);font-size:15px;font-weight:700;line-height:1.4}
 .detail-meta dd,.bm-field p,.bm-block p{color:var(--value);font-size:15px;font-weight:400}
@@ -495,7 +495,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .profile-photo-button{position:relative;display:block;width:160px;height:160px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
 .profile-photo-button:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 .profile-photo-button .profile-avatar.user-avatar{position:relative;display:flex;width:160px;height:160px;margin:0;overflow:hidden;border-radius:50%;font-size:52px}
-.profile-photo-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:50%;background:rgb(10 16 30 / .55);color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none}
+.profile-photo-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:50%;background:rgb(10 16 30 / .68);color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none}
 @media(hover:hover){.profile-photo-button:hover .profile-photo-overlay,.profile-photo-button[aria-expanded="true"] .profile-photo-overlay{opacity:1}}
 .profile-photo-button:focus-visible .profile-photo-overlay{opacity:1}
 @media(prefers-reduced-motion:no-preference){.profile-photo-overlay{transition:opacity 150ms ease}}
@@ -711,6 +711,8 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .bm-photo-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .bm-photo-label{display:inline-flex;align-items:center;padding:5px 8px;border-radius:7px;background:var(--primary-soft);color:var(--navy);font-size:12px;font-weight:700}
 .bm-photo-label.is-very_similar{background:var(--info-bg);color:var(--info)}
+:root[data-theme="dark"] .bm-queue-card .item-chip,:root[data-theme="dark"] .bm-queue-card .bm-photo-label{border:1px solid transparent}
+:root[data-theme="dark"] .bm-queue-card.selected .item-chip,:root[data-theme="dark"] .bm-queue-card:hover .item-chip,:root[data-theme="dark"] .bm-queue-card.selected .bm-photo-label,:root[data-theme="dark"] .bm-queue-card:hover .bm-photo-label{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32)}
 .bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
 .bm-photo-fallback::before,.bm-photo-fallback::after{content:"";flex:1;height:1px;background:var(--line)}
 .bm-photo-fallback[hidden]{display:none}
