@@ -639,6 +639,11 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .claim-status-head>.item-chip{flex:0 0 auto}
 .claim-dates{margin:0;color:var(--muted);font-size:14px}
 .claim-panel .claim-steps{margin:var(--space-1) 0 0;padding:16px 0 4px;border:0;background:none;box-shadow:none}
+@media(min-width:520px){.journey-steps.claim-steps[data-steps="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.claim-rejected-note{margin:var(--space-1) 0 0;max-width:none}
+.claim-rejected-note p{margin:0}
+.claim-recovery-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:8px}
+.claim-recovery-links .text-link{font-weight:600}
 .claim-status-panel .claim-status-line{margin:0;color:var(--ink);font-weight:600}
 .claim-answer,.claim-note{margin:0;color:var(--value);white-space:pre-line;overflow-wrap:anywhere}
 .claim-photo-count{margin:0;color:var(--muted);font-size:14px}

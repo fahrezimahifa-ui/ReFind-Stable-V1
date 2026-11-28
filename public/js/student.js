@@ -477,10 +477,10 @@ $(async function(){
       const steps=[{label:'Submitted',help:'You sent ownership details'},{label:'Under review',help:'Building Management compares the details'},{label:'Approved',help:'Ownership verified'},{label:'Ready for pickup',help:'Collect it at the agreed time'},{label:'Returned',help:'Back with you'}];
       const status=claim.claim_status;let current=1,closedAt=-1;
       if(view.returned)current=4;else if(view.scheduled)current=3;else if(status==='APPROVED')current=2;
-      else if(status==='REJECTED'){current=closedAt=2;steps[2]={label:'Rejected',help:'Final for this item'};}
+      else if(status==='REJECTED'){current=closedAt=2;steps[2]={label:'Rejected',help:'Final for this item'};steps.length=3;}
       else if(status==='WITHDRAWN'){current=closedAt=1;steps[1]={label:'Withdrawn',help:!claimsReadOnly&&claim.can_resubmit?'You can claim again':'No longer reviewed'};}
       else if(status==='NEED_MORE_INFO')steps[1]={label:'More info requested',help:'Answer Building Management’s question'};
-      const list=$('<ol>').addClass('journey-steps claim-steps').attr('aria-label','Claim progress');
+      const list=$('<ol>').addClass('journey-steps claim-steps').attr({'aria-label':'Claim progress','data-steps':String(steps.length)});
       steps.forEach((step,index)=>{
         const state=index===current?'current':index<current?'done':'upcoming';
         const entry=$('<li>').addClass('journey-step is-'+state).toggleClass('is-closed',index===closedAt).append($('<span>').addClass('journey-dot').attr('aria-hidden','true'),$('<span>').addClass('journey-label').text(step.label),$('<span>').addClass('journey-help').text(step.help),$('<span>').addClass('visually-hidden').text(' · '+{current:'current step',done:'completed',upcoming:'not reached yet'}[state]));
@@ -515,7 +515,12 @@ $(async function(){
       }
       const note=panel('claim-note-panel',approvedClaim?'Approval note':'Building Management’s note').append(
         reviewNote?$('<p>').addClass('claim-note').text(reviewNote):$('<p>').addClass('value-empty').text('No note yet.'),
-        claim.claim_status==='REJECTED'?$('<p>').addClass('context-note').text('A rejected claim is final for this item.'):null);
+        claim.claim_status==='REJECTED'?(()=>{
+          const rejectedBox=$('<div>').addClass('context-note claim-rejected-note').append($('<p>').text('A rejected claim is final for this item.'));
+          const links=$('<div>').addClass('claim-recovery-links').append($('<a>').addClass('text-link').attr('href',app.base+'browse.html?type=FOUND').text('Browse other found items'));
+          if(claim.related_lost_item_id)links.append($('<a>').addClass('text-link').attr('href',U.itemUrl(claim.related_lost_item_id)).text('View my Lost report'));
+          return rejectedBox.append(links);
+        })():null);
       let pick=null;
       if(view.returned||pickup||approvedClaim){
         // One authoritative Pickup panel: summary, BM's pickup note or cancellation reason, overdue note, and desk card.
