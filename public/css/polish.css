@@ -453,7 +453,12 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
     box-shadow:0 18px 44px rgb(15 25 50 / .2),var(--glass-shadow)}
   .app-nav>.nav-content[hidden]{display:none}
   .app-nav>.nav-content .nav-account{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+  /* Backdrop scrim (z-index 1020) sits above page content and below .app-header (1030) and #appearance-panel (1060). */
+  body:has(.app-nav>.nav-content:not([hidden]),#appearance-panel[open])>.shell-feedback-wrap::after{content:"";position:fixed;inset:0;z-index:1020;background:rgb(5 9 18 / .58);pointer-events:none}
+  :root[data-theme="dark"] .app-nav>.nav-content,:root[data-theme="dark"] #appearance-panel{border-color:rgb(155 179 255 / .28);background:var(--menu-surface);box-shadow:0 20px 48px rgb(0 0 0 / .55),var(--glass-shadow)}
 }
+@media(max-width:479px){#appearance-panel{left:16px!important;right:16px!important;width:auto!important;max-width:none}}
+@media(forced-colors:active){body:has(.app-nav>.nav-content:not([hidden]),#appearance-panel[open])>.shell-feedback-wrap::after{display:none}}
 @media(min-width:600px) and (max-width:999px){.app-nav>.nav-content{left:auto;width:min(360px,calc(100vw - 2 * var(--page-gutter)))}}
 /* ---- Stable round 4, batch B (owner note): cards float like 3D cards on mouse hover. They lift, tilt slightly toward
    the pointer (at most 6deg, from student-common.js variables) and catch a soft light. Transform only, so nothing else
