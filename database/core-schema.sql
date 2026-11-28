@@ -2,6 +2,10 @@
 
 -- No DROP/TRUNCATE; run with tools/setup-db.php on the approved new databases.
 
+-- Final schema (IS556 Assignment 4, 28 Nov 2026; docs/FINAL_SCHEMA.md): custody on items (SD-01),
+-- claim_messages (SD-03), wider storage paths, item_photo_embeddings, sessions and cache tables for the
+-- planned serverless deployment (SD-02). Existing databases migrate with tools/schema-final.php up.
+
 SET NAMES utf8mb4;
 
 SET time_zone = '+00:00';
@@ -16,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `avatar_path` varchar(80) DEFAULT NULL,
+  `avatar_path` varchar(512) DEFAULT NULL,
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uq_user_email` (`email`),
   UNIQUE KEY `uq_student_id` (`student_id`),
@@ -95,6 +99,10 @@ CREATE TABLE IF NOT EXISTS `items` (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `resolved_at` datetime DEFAULT NULL,
+  `custody_status` enum('WITH_FINDER','AT_OTHER_DESK','AT_BM_DESK') DEFAULT NULL,
+  `custody_location` varchar(120) DEFAULT NULL,
+  `custody_received_at` datetime DEFAULT NULL,
+  `custody_received_by_user_id` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`item_id`),
   KEY `idx_items_user` (`reporter_user_id`),
   KEY `idx_items_type` (`item_type`),
@@ -103,20 +111,23 @@ CREATE TABLE IF NOT EXISTS `items` (
   KEY `idx_items_location` (`location_id`),
   KEY `idx_items_floor_location` (`location_floor_id`,`location_id`),
   KEY `idx_items_event_date` (`event_date`),
+  KEY `idx_items_custody_receiver` (`custody_received_by_user_id`),
   CONSTRAINT `fk_items_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_items_floor_location` FOREIGN KEY (`location_floor_id`, `location_id`) REFERENCES `location_floors` (`location_floor_id`, `location_id`),
   CONSTRAINT `fk_items_location` FOREIGN KEY (`location_id`) REFERENCES `campus_locations` (`location_id`),
   CONSTRAINT `fk_items_status` FOREIGN KEY (`status_id`) REFERENCES `item_statuses` (`status_id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_items_user` FOREIGN KEY (`reporter_user_id`) REFERENCES `users` (`user_id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_item_floor_requires_location` CHECK (`location_floor_id` is null or `location_id` is not null),
-  CONSTRAINT `chk_item_location_detail` CHECK (`location_detail` is null or char_length(`location_detail`) <= 500)
+  CONSTRAINT `chk_item_location_detail` CHECK (`location_detail` is null or char_length(`location_detail`) <= 500),
+  CONSTRAINT `fk_items_custody_receiver` FOREIGN KEY (`custody_received_by_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_item_custody_found` CHECK (`item_type` = 'FOUND' or `custody_status` is null and `custody_location` is null and `custody_received_at` is null)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `item_photos` (
   `photo_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `item_id` int(10) unsigned NOT NULL,
   `photo_kind` enum('ITEM','OWNERSHIP') NOT NULL DEFAULT 'ITEM',
-  `file_path` varchar(255) NOT NULL,
+  `file_path` varchar(512) NOT NULL,
   `is_primary` tinyint(1) NOT NULL DEFAULT 0,
   `uploaded_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`photo_id`),
@@ -173,7 +184,7 @@ CREATE TABLE IF NOT EXISTS `claims` (
 CREATE TABLE IF NOT EXISTS `claim_photos` (
   `claim_photo_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `claim_id` int(10) unsigned NOT NULL,
-  `file_path` varchar(255) NOT NULL,
+  `file_path` varchar(512) NOT NULL,
   `uploaded_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`claim_photo_id`),
   KEY `idx_claim_photos_claim` (`claim_id`,`uploaded_at`),
@@ -236,4 +247,63 @@ CREATE TABLE IF NOT EXISTS `item_status_history` (
   CONSTRAINT `fk_history_item` FOREIGN KEY (`item_id`) REFERENCES `items` (`item_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_history_status` FOREIGN KEY (`status_id`) REFERENCES `item_statuses` (`status_id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_history_user` FOREIGN KEY (`changed_by_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `claim_messages` (
+  `message_id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `claim_id` int(10) unsigned NOT NULL,
+  `sender_user_id` int(10) unsigned DEFAULT NULL,
+  `sender_role` enum('STUDENT','BUILDING_MANAGEMENT') NOT NULL,
+  `event_type` enum('SUBMITTED','RESUBMITTED','MORE_INFO_REQUESTED','APPROVED','REJECTED','WITHDRAWN','PICKUP_RELEASED') NOT NULL,
+  `body` text NOT NULL,
+  `backfilled` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`message_id`),
+  KEY `idx_claim_messages_claim_time` (`claim_id`,`created_at`),
+  KEY `idx_claim_messages_sender` (`sender_user_id`),
+  CONSTRAINT `fk_claim_messages_claim` FOREIGN KEY (`claim_id`) REFERENCES `claims` (`claim_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_claim_messages_sender` FOREIGN KEY (`sender_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_claim_message_backfilled` CHECK (`backfilled` in (0,1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `item_photo_embeddings` (
+  `photo_id` int(10) unsigned NOT NULL,
+  `model_key` varchar(96) NOT NULL,
+  `file_path` varchar(512) NOT NULL,
+  `file_sha256` char(64) NOT NULL,
+  `dimensions` smallint(5) unsigned NOT NULL,
+  `embedding` blob NOT NULL,
+  `indexed_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`photo_id`,`model_key`),
+  KEY `idx_photo_embeddings_model` (`model_key`),
+  CONSTRAINT `fk_photo_embeddings_photo` FOREIGN KEY (`photo_id`) REFERENCES `item_photos` (`photo_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_photo_embedding_size` CHECK (octet_length(`embedding`) = `dimensions` * 4)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `sessions` (
+  `id` varchar(255) NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `user_agent` text DEFAULT NULL,
+  `payload` longtext NOT NULL,
+  `last_activity` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sessions_user_id_index` (`user_id`),
+  KEY `sessions_last_activity_index` (`last_activity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `cache` (
+  `key` varchar(255) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `expiration` bigint(20) NOT NULL,
+  PRIMARY KEY (`key`),
+  KEY `cache_expiration_index` (`expiration`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `cache_locks` (
+  `key` varchar(255) NOT NULL,
+  `owner` varchar(255) NOT NULL,
+  `expiration` bigint(20) NOT NULL,
+  PRIMARY KEY (`key`),
+  KEY `cache_locks_expiration_index` (`expiration`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
