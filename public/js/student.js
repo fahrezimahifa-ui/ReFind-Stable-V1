@@ -116,8 +116,13 @@ $(async function(){
     if(step?.href)$('#journey-note').append(' ',$('<a>').addClass('text-link').attr('href',step.href).text(step.label));
     const log=$('#item-history').empty();
     [...item.history].reverse().forEach(event=>{const exact=U.date(event.at,true),time=$('<time>').attr({datetime:event.at,title:exact}).text(relativeTime(event.at)).append($('<span>').addClass('visually-hidden').text(' · '+exact));
-      const meta=$('<span>').addClass('history-meta').append(time,event.actor?' · '+(actorNames[event.actor]||'ReFind'):'');
-      log.append($('<li>').addClass('history-entry').append($('<div>').addClass('history-head').append(U.stateChip(event.status_code,event.status_name),meta),event.note?$('<p>').addClass('history-note').text(event.note):null));});
+      const rawNote=String(event.note||'');
+      const isRuleNote=/^Rule-based possible matches are available\./i.test(rawNote);
+      const isAutoMatch=isRuleNote||rawNote==='Possible matches were suggested automatically. Ownership is not verified.'||rawNote==='No current matching suggestions.';
+      const noteText=isRuleNote?'Possible matches were suggested automatically. Ownership is not verified.':rawNote;
+      const actorKey=isAutoMatch?'system':event.actor;
+      const meta=$('<span>').addClass('history-meta').append(time,actorKey?' · '+(actorNames[actorKey]||'ReFind'):'');
+      log.append($('<li>').addClass('history-entry').append($('<div>').addClass('history-head').append(U.stateChip(event.status_code,event.status_name),meta),noteText?$('<p>').addClass('history-note').text(noteText):null));});
     if(!item.history.length)log.append($('<li>').addClass('history-entry').text('No history events recorded.'));
   }
   // One plain next step for the current status, written for whoever is viewing (reporter, claimant or other student).
