@@ -190,12 +190,15 @@ $(async function(){
       else if(type==='FOUND')proofUpload.clear();
       else $('#report-type-note').prop('hidden',true);
       updateReportMode();
+      autosave.syncKey(reportDraftKey());
     });
     updateReportMode();
-    // Unsaved changes ask before leaving; text typed before a session ended comes back once after signing in.
+    // Unsaved changes ask before leaving; text typed before a reload or ended session is kept in this tab.
+    const reportDraftKey=()=>existing?'report:edit:'+edit:'report:'+type.toLowerCase();
     const guard=U.guardUnsaved('#report-form',()=>[publicUpload.files.length,proofUpload.files.length,keepPublic.join(',')].join('|'));
     const draft=U.takeDraft('report');if(draft){U.applyDraft(draft);U.notify('Your session ended, so we kept what you typed. Photos can’t be kept, so add any photos again.');}
-    U.onSessionExpired(()=>U.saveDraft('report','#report-form'));
+    const autosave=U.autosaveForm('#report-form',reportDraftKey,{skipRestore:!!draft,onClear:()=>guard.reset()});
+    U.onSessionExpired(()=>{autosave.clear();U.saveDraft('report','#report-form');});
     const fields={title:'#r-title',description:'#r-description',category_id:'#r-category',location_id:'#r-location',date:'#r-date',clue:'#r-clue',time:'#r-time',location_detail:'#r-detail',photos:'#r-photos',ownershipPhotos:'#r-proof'};
     function fieldError(key,message){$('[data-error="'+key+'"]').text(message).prop('hidden',false);$(fields[key]).attr('aria-invalid','true');}
     function validateReport(){
@@ -251,6 +254,7 @@ $(async function(){
         U.flash(existing?'Report changes saved.':type==='FOUND'?'Report submitted. ReFind suggests it to students with similar Lost reports.':'Report submitted. We will notify you about possible matches.');
         // Replace the spent form in history, so Back returns to where the student started.
         const destination=U.itemUrl(result.id);
+        autosave.clear();
         guard.release();
         window.ReFindTheme?.rememberPageEntry?.(destination);
         location.replace(destination);
@@ -334,7 +338,7 @@ $(async function(){
       const asked=own.claim_status==='WITHDRAWN'?'You withdrew this claim earlier. Check the details and send it again.':own.review_note||'Add more identifying detail before submitting again.';
       $('#claim-review-note').empty().append($('<strong>').text(own.claim_status==='WITHDRAWN'?'Withdrawn claim':'Building Management asked:'),$('<p>').text(asked)).prop('hidden',false);
       $('#saved-claim-count').text(U.plural(kept.length,'private photo')+' already saved.').prop('hidden',!kept.length);$('#saved-claim-choice').prop('hidden',!kept.length);if(kept.length)$('#claim-upload').closest('details').prop('open',true);
-      if(own.can_withdraw)$('#claim-withdraw').prop('hidden',false).on('click',function(){requestWithdraw(id,async()=>{U.flash('Claim withdrawn. You can claim this item again later while it is still available.');guard.release();location.replace(app.base+'my-reports.html?tab=claims');},this);});}
+      if(own.can_withdraw)$('#claim-withdraw').prop('hidden',false).on('click',function(){requestWithdraw(id,async()=>{U.flash('Claim withdrawn. You can claim this item again later while it is still available.');autosave.clear();guard.release();location.replace(app.base+'my-reports.html?tab=claims');},this);});}
     else{const best=item.matches.find(m=>lost.some(r=>r.item_id===m.item_id));if(best){$('#c-lost').val(best.item_id);$('#linked-suggestion').text('Suggested because your Lost report "'+U.titleParts(best.title).display+'" looks similar. Change it if needed.').prop('hidden',false);}}
     $('#claim-submit').text(submitLabel);
     $('#keep-claim-proof').on('change',function(){if(this.checked&&kept.length+upload.files.length>2){this.checked=false;upload.status('Remove new images before restoring saved evidence.',true);}});
@@ -366,6 +370,7 @@ $(async function(){
         const result=await app.request('claims.php',form);
         U.flash(own?'Claim resubmitted for review. You will get a notification when Building Management decides.':'Claim submitted. You will get a notification when Building Management decides.');
         const destination=U.claimDetailUrl(result.id);  // Round 4: a submitted claim opens its detail page
+        autosave.clear();
         guard.release();
         window.ReFindTheme?.rememberPageEntry?.(destination);
         location.replace(destination);
@@ -380,7 +385,8 @@ $(async function(){
     });
     const guard=U.guardUnsaved('#claim-form',()=>upload.files.length);
     const draft=U.takeDraft('claim');if(draft){U.applyDraft(draft);U.notify('Your session ended, so we kept what you typed. Photos can’t be kept, so add any photos again.');}
-    U.onSessionExpired(()=>U.saveDraft('claim','#claim-form'));
+    const autosave=U.autosaveForm('#claim-form',()=>'claim:'+id,{skipRestore:!!draft,onClear:()=>guard.reset()});
+    U.onSessionExpired(()=>{autosave.clear();U.saveDraft('claim','#claim-form');});
     $('#claim-form').prop('hidden',false);
     loading(false);
     document.body.dataset.ready='true';

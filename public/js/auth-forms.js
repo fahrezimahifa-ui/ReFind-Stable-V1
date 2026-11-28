@@ -94,6 +94,14 @@
     [nameError, emailError, passwordError, confirmError].filter(Boolean).forEach(el => {
       new MutationObserver(syncRegisterErrors).observe(el, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
     });
+    // UX-10: warn before leaving a partially filled registration form (skip while pinned registration-ui.js is submitting/redirecting).
+    window.addEventListener('beforeunload', event => {
+      if (!form || form.getAttribute('aria-busy') === 'true') return;
+      if ([nameInput, emailInput, passwordInput, confirmInput].some(el => el && el.value !== '')) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    });
   }
 
   if (page === 'settings') {

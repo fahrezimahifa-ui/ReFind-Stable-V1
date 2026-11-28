@@ -90,9 +90,42 @@ window.StudentUI=(()=>{
   function onSessionExpired(fn){beforeExpire=fn;}
   function expired(){try{beforeExpire?.();}catch{}guards.forEach(g=>g.release());location.replace(app.loginUrl());}
   const draftKey=name=>'refind-draft:'+name+':'+here();
-  function saveDraft(name,form,extra={}){const fields={};$(form).find('input,select,textarea').each(function(){if(!this.id||['file','password','hidden'].includes(this.type))return;fields[this.id]=['checkbox','radio'].includes(this.type)?this.checked:this.value;});try{sessionStorage.setItem(draftKey(name),JSON.stringify({at:Date.now(),fields,extra}));}catch{}}
+  function readFormFields(form){const fields={};$(form).find('input,select,textarea').each(function(){if(!this.id||['file','password','hidden'].includes(this.type))return;fields[this.id]=['checkbox','radio'].includes(this.type)?this.checked:this.value;});return fields;}
+  function saveDraft(name,form,extra={}){const fields=readFormFields(form);try{sessionStorage.setItem(draftKey(name),JSON.stringify({at:Date.now(),fields,extra}));}catch{}}
   function takeDraft(name){const key=draftKey(name);let draft=null;try{draft=JSON.parse(sessionStorage.getItem(key)||'null');sessionStorage.removeItem(key);}catch{}return draft&&draft.fields&&Date.now()-draft.at<KEEP_FOR?draft:null;}
   function applyDraft(draft){for(const [id,value] of Object.entries(draft.fields)){const field=document.getElementById(id);if(!field||field.type==='file')continue;if(typeof value==='boolean')field.checked=value;else field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));}}
+  // Reload-safe autosave (UX-10): keeps typed text in sessionStorage keyed by page + mode/item ID,
+  // restores on reload or discarded tab with a quiet "Draft restored · Clear" banner, and clears on submit or Clear.
+  const autosaveKey=key=>'refind-autosave:'+key;
+  function autosaveForm(form,getKey,options={}){
+    const el=$(form)[0];if(!el)return {clear(){},syncKey(){}};
+    const baseline=readFormFields(el);
+    let currentKey=getKey();
+    const clear=(key=currentKey)=>{try{sessionStorage.removeItem(autosaveKey(key));}catch{}};
+    const write=()=>{currentKey=getKey();const fields=readFormFields(el);const changed=Object.keys(fields).some(id=>fields[id]!==baseline[id]);if(!changed){clear(currentKey);return;}try{sessionStorage.setItem(autosaveKey(currentKey),JSON.stringify({at:Date.now(),fields}));}catch{}};
+    const nav=performance.getEntriesByType?.('navigation')?.[0]?.type;
+    const shouldRestore=nav==='reload'||nav==='back_forward'||document.wasDiscarded===true;
+    if(!options.skipRestore){
+      if(shouldRestore){
+        let saved=null;
+        try{saved=JSON.parse(sessionStorage.getItem(autosaveKey(currentKey))||'null');}catch{}
+        if(saved&&saved.fields&&Date.now()-saved.at<KEEP_FOR){
+          const changed=Object.keys(saved.fields).some(id=>id in baseline&&saved.fields[id]!==baseline[id]);
+          if(changed){
+            applyDraft(saved);
+            const banner=$('<p>').addClass('context-note draft-restored').attr({role:'status',id:'draft-restored'}).append(
+              $('<span>').text('Draft restored'),
+              $('<span>').addClass('draft-sep').attr('aria-hidden','true').text('·'),
+              $('<button>').attr({type:'button',id:'clear-draft','aria-label':'Clear restored draft'}).addClass('text-button').text('Clear').on('click',()=>{clear(currentKey);applyDraft({fields:baseline});banner.remove();options.onClear?.();})
+            );
+            $(el).prepend(banner);
+          }else clear(currentKey);
+        }
+      }else clear(currentKey);
+    }
+    $(el).on('input.autosave change.autosave','input,select,textarea',write);
+    return {clear,syncKey(nextKey){if(nextKey&&nextKey!==currentKey){clear(currentKey);currentKey=nextKey;write();}}};
+  }
   function showError(e,selector='#page-feedback'){if(e.status===401){expired();return;}$(selector).removeClass('success').attr('role','alert').text(e.message||String(e)).prop('hidden',false);}
   async function formError(e,map){if(e.status===401){expired();return;}if(e.code==='csrf_invalid'){const state=await app.session().catch(()=>null);if(state&&!state.authenticated){expired();return;}}for(const [key,message]of Object.entries(e.fields||{})){ $('[data-error="'+key+'"]').text(message).prop('hidden',false);if(map[key]){$(map[key]).attr('aria-invalid','true');linkError(map[key],key);}}showError(e,'#form-feedback');const key=Object.keys(e.fields||{}).find(k=>map[k]);if(key)revealField(map[key]);else $('#form-feedback').trigger('focus');}
   // Screen readers announce an inline error with its field once the two are linked.
@@ -122,5 +155,5 @@ window.StudentUI=(()=>{
     document.addEventListener('pointerout',event=>{if(card&&!(event.relatedTarget instanceof Node&&card.contains(event.relatedTarget)))clear();},{passive:true});
     addEventListener('blur',clear);
   })();
-  return {fadeImage,noPhoto,navAction,statusNames,claimNames,pickupNames,stateKinds,stateChip,titleParts,demoChip,focusRecord,revealField,pickupSummary,pickupMessage,deskCard,pickupPastDue,flash,notify,showFlash,itemUrl,claimUrl,claimDetailUrl,urlParams,date,eventDate,locationText,chip,chips,card,thumbUrl,skeleton,plural,empty,showError,formError,clearErrors,required,pager,fillSelect,campusDay,trackReturn,returnTarget,markReturn,restoreReturn,guardUnsaved,onSessionExpired,saveDraft,takeDraft,applyDraft};
+  return {fadeImage,noPhoto,navAction,statusNames,claimNames,pickupNames,stateKinds,stateChip,titleParts,demoChip,focusRecord,revealField,pickupSummary,pickupMessage,deskCard,pickupPastDue,flash,notify,showFlash,itemUrl,claimUrl,claimDetailUrl,urlParams,date,eventDate,locationText,chip,chips,card,thumbUrl,skeleton,plural,empty,showError,formError,clearErrors,required,pager,fillSelect,campusDay,trackReturn,returnTarget,markReturn,restoreReturn,guardUnsaved,onSessionExpired,saveDraft,takeDraft,applyDraft,autosaveForm};
 })();

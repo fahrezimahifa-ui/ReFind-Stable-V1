@@ -52,13 +52,16 @@
 
   // Inline name editor: the pencil opens the pinned profile form; Enter submits it, Escape or X cancels.
   const view=$id('profile-name-view'),form=$id('profile-form'),input=$id('display-name'),feedback=$id('profile-feedback');
-  function editName(){view.hidden=true;form.hidden=false;feedback.hidden=true;input.focus();input.select();}
+  let savedName=input.value;
+  function editName(){savedName=input.value;view.hidden=true;form.hidden=false;feedback.hidden=true;input.focus();input.select();}
   function closeEditor(focusPencil){form.hidden=true;view.hidden=false;if(focusPencil)$id('name-edit').focus();}
   $id('name-edit').addEventListener('click',editName);
   $id('profile-reset').addEventListener('click',()=>setTimeout(()=>closeEditor(true),0));
   input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();$id('profile-reset').click();}});
   // account-ui.js reports a saved name as a success message; then the editor folds away and shows the new name.
-  new MutationObserver(()=>{if(!feedback.hidden&&feedback.classList.contains('success'))closeEditor(false);}).observe(feedback,{attributes:true,attributeFilter:['hidden','class']});
+  new MutationObserver(()=>{if(!feedback.hidden&&feedback.classList.contains('success')){savedName=input.value;closeEditor(false);}}).observe(feedback,{attributes:true,attributeFilter:['hidden','class']});
+  // UX-10: warn before leaving while inline display-name edit has unsaved changes.
+  window.addEventListener('beforeunload',event=>{if(!form.hidden&&input.value!==savedName){event.preventDefault();event.returnValue='';}});
 
   // UX-05: replace developer jargon ("without control characters") from pinned account-ui.js with plain-English wording.
   const nameError=$id('name-error');
