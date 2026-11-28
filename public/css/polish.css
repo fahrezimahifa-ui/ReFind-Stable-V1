@@ -201,6 +201,14 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 .found-next .desk-card{margin-top:10px}
 .report-visibility{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--subtle);font-size:14px;color:var(--muted)}
 .report-visibility strong{color:var(--ink)}
+/* Claim form: compact 56x56 item thumbnail beside the target summary (UX-22). */
+.claim-target{display:flex;align-items:center;gap:14px}
+.claim-target-thumb{flex:none;width:56px;height:56px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--media);display:flex;align-items:center;justify-content:center}
+.claim-target-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.claim-target-thumb .no-photo:not([hidden]){padding:0;gap:0}
+.claim-target-thumb .no-photo span{display:none}
+.claim-target-info{min-width:0;flex:1}
+.claim-target-info h2{font-size:18px;line-height:1.3;margin:0 0 4px}
 /* Claim form: what happens next. */
 .claim-next{margin:0 0 var(--space-3)}
 .claim-next h2{font-size:16px;font-weight:700;margin:0 0 6px}

@@ -31,7 +31,7 @@ $(async function(){
   $('#confirm-delete').on('click',async function(){if(!deleteId)return;const button=$(this).prop('disabled',true).text('Deleting…');try{await app.request('items.php',{action:'delete',id:deleteId});document.querySelector('#confirm-dialog').close();if(page==='item'){U.flash('Report deleted.');location.replace(app.base+'my-reports.html');}else{await deleteLoad();U.notify('Report deleted.');}await shell.refreshUnread();}catch(e){U.showError(e);document.querySelector('#confirm-dialog').close();}finally{button.prop('disabled',false).text('Delete report');}});
   let withdrawTarget=null;
   function requestWithdraw(itemId,after,trigger){withdrawTarget={itemId,after};dialogTrigger=trigger;document.querySelector('#withdraw-dialog').showModal();}
-  $('#confirm-withdraw').on('click',async function(){if(!withdrawTarget)return;const button=$(this).prop('disabled',true).text('Withdrawing…');try{await app.request('claims.php',{action:'withdraw',itemId:withdrawTarget.itemId});document.querySelector('#withdraw-dialog').close();await withdrawTarget.after();U.notify('Claim withdrawn. You can send a new claim for this item later.');await shell.refreshUnread();}catch(e){document.querySelector('#withdraw-dialog').close();U.showError(e);}finally{button.prop('disabled',false).text('Withdraw claim');}});
+  $('#confirm-withdraw').on('click',async function(){if(!withdrawTarget)return;const button=$(this).prop('disabled',true).text('Withdrawing…');try{await app.request('claims.php',{action:'withdraw',itemId:withdrawTarget.itemId});document.querySelector('#withdraw-dialog').close();await withdrawTarget.after();U.notify('Claim withdrawn. You can claim this item again later while it is still available.');await shell.refreshUnread();}catch(e){document.querySelector('#withdraw-dialog').close();U.showError(e);}finally{button.prop('disabled',false).text('Withdraw claim');}});
 
   async function discovery(){
     const statusCodes=refs.statuses.map(s=>s.code),categoryIds=refs.filter_categories.map(c=>String(c.id)),locationIds=refs.filter_locations.map(l=>String(l.id));
@@ -294,8 +294,14 @@ $(async function(){
     const id=params.get('id');
     if(!validId(id)){showMissing();return;}
     let item;try{item=(await get('items.php',{id})).item;}catch(e){failed(e);return;}
-    $('#back-to-item').attr('href',U.itemUrl(id));
-    const unavailable=(detail,extra)=>{$('#claim-unavailable').empty().append(U.empty('Claim unavailable',detail,U.itemUrl(id),'Back to item'));if(extra)$('#claim-unavailable').append(extra);$('#claim-unavailable').prop('hidden',false);loading(false);document.body.dataset.ready='true';};
+    const claimReturn=U.returnTarget();
+    const refIsClaim=!document.referrer||new URL(document.referrer).pathname.endsWith('my-reports.html');
+    const returnClaimId=claimReturn?.key==='claim-detail'&&refIsClaim?new URL(claimReturn.url,location.origin).searchParams.get('claim'):null;
+    const fromClaimDetail=Boolean(returnClaimId&&item.own_claim&&String(item.own_claim.claim_id)===returnClaimId);
+    const claimBackHref=fromClaimDetail?claimReturn.url:U.itemUrl(id),claimBackLabel=fromClaimDetail?claimReturn.label:'Back to item';
+    $('#back-to-item').attr('href',claimBackHref).on('click',()=>{if(fromClaimDetail)U.markReturn();}).find('span').text(claimBackLabel);
+    if(fromClaimDetail){$('[data-main-nav="browse"]').removeAttr('aria-current');$('[data-main-nav="my-reports"]').attr('aria-current','page');}
+    const unavailable=(detail,extra)=>{$('#claim-unavailable').empty().append(U.empty('Claim unavailable',detail,claimBackHref,claimBackLabel));if(extra)$('#claim-unavailable').append(extra);$('#claim-unavailable').prop('hidden',false);loading(false);document.body.dataset.ready='true';};
     if(!item.can_claim){
       const own=item.own_claim,mine=String(item.reporter_user_id)===String(app.state.user?.id);
       let detail;
@@ -312,18 +318,23 @@ $(async function(){
       }else{
         detail='This item is already assigned or closed, so it cannot be claimed.';
       }
-      const extra=own&&own.claim_status==='PENDING'?$('<button>').addClass('btn btn-danger-outline').attr('type','button').text('Withdraw claim').on('click',function(){requestWithdraw(id,async()=>{U.flash('Claim withdrawn. You can send a new claim for this item later.');location.reload();},this);}):null;
+      const extra=own&&own.claim_status==='PENDING'?$('<button>').addClass('btn btn-danger-outline').attr('type','button').text('Withdraw claim').on('click',function(){requestWithdraw(id,async()=>{U.flash('Claim withdrawn. You can claim this item again later while it is still available.');location.reload();},this);}):null;
       unavailable(detail,extra);return;}
     const own=(await get('claims.php',{itemId:id})).claims[0]||null;
     const lost=await loadLinkableLostReports(id);
-    U.fillSelect('#c-lost',lost.map(r=>({id:r.item_id,name:U.titleParts(r.title).display+' · '+r.location_name})),'No linked Lost report');$('#claim-target').append($('<h2>').attr('title',item.title).text(U.titleParts(item.title).display),U.demoChip(item.title),$('<p>').text(U.locationText(item)));let kept=(own?.ownership_photo_ids||[]).map(String),sending=false;
+    U.fillSelect('#c-lost',lost.map(r=>({id:r.item_id,name:U.titleParts(r.title).display+' · '+r.location_name})),'No linked Lost report');
+    const targetThumb=$('<div>').addClass('claim-target-thumb').attr('aria-hidden','true');
+    if(item.photos?.length){const img=$('<img>').attr({alt:'',width:56,height:56,decoding:'async'});U.fadeImage(img,()=>img.replaceWith(U.noPhoto())).attr('src',U.thumbUrl(item.photos[0]));targetThumb.append(img);}
+    else targetThumb.append(U.noPhoto());
+    $('#claim-target').empty().append(targetThumb,$('<div>').addClass('claim-target-info').append($('<h2>').attr('title',item.title).text(U.titleParts(item.title).display),U.demoChip(item.title),$('<p>').text(U.locationText(item))));
+    let kept=(own?.ownership_photo_ids||[]).map(String),sending=false;
     const submitLabel=own?'Resubmit for review':'Submit claim';
     const upload=new PhotoUpload('#claim-upload',()=>2-($('#keep-claim-proof').prop('checked')?kept.length:0),()=>$('#claim-submit').prop('disabled',sending||upload.busy));
     if(own){$('#claim-heading').text('Update your claim');$('#c-answer').val(own.ownership_answer);$('#c-lost').val(lost.some(r=>r.item_id===own.related_lost_item_id)?own.related_lost_item_id:'');
       const asked=own.claim_status==='WITHDRAWN'?'You withdrew this claim earlier. Check the details and send it again.':own.review_note||'Add more identifying detail before submitting again.';
       $('#claim-review-note').empty().append($('<strong>').text(own.claim_status==='WITHDRAWN'?'Withdrawn claim':'Building Management asked:'),$('<p>').text(asked)).prop('hidden',false);
-      $('#saved-claim-count').text(kept.length+' private supporting photos already saved.').prop('hidden',!kept.length);$('#saved-claim-choice').prop('hidden',!kept.length);if(kept.length)$('#claim-upload').closest('details').prop('open',true);
-      if(own.can_withdraw)$('#claim-withdraw').prop('hidden',false).on('click',function(){requestWithdraw(id,async()=>{U.flash('Claim withdrawn.');guard.release();location.replace(app.base+'my-reports.html?tab=claims');},this);});}
+      $('#saved-claim-count').text(U.plural(kept.length,'private photo')+' already saved.').prop('hidden',!kept.length);$('#saved-claim-choice').prop('hidden',!kept.length);if(kept.length)$('#claim-upload').closest('details').prop('open',true);
+      if(own.can_withdraw)$('#claim-withdraw').prop('hidden',false).on('click',function(){requestWithdraw(id,async()=>{U.flash('Claim withdrawn. You can claim this item again later while it is still available.');guard.release();location.replace(app.base+'my-reports.html?tab=claims');},this);});}
     else{const best=item.matches.find(m=>lost.some(r=>r.item_id===m.item_id));if(best){$('#c-lost').val(best.item_id);$('#linked-suggestion').text('Suggested because your Lost report "'+U.titleParts(best.title).display+'" looks similar. Change it if needed.').prop('hidden',false);}}
     $('#claim-submit').text(submitLabel);
     $('#keep-claim-proof').on('change',function(){if(this.checked&&kept.length+upload.files.length>2){this.checked=false;upload.status('Remove new images before restoring saved evidence.',true);}});
@@ -533,8 +544,8 @@ $(async function(){
       const box=$('#claim-detail'),listReturn=U.returnTarget();
       // Back returns to the exact place in My Activity when the claim was opened from it in this tab.
       if(listReturn?.key==='my-reports')$('#claim-back').attr('href',listReturn.url).on('click',()=>U.markReturn());
-      // Item pages opened from here say "Back to claim"; the list's own return point survives browser Back.
-      U.trackReturn('claim-detail','Back to claim',{selector:'#claim-detail a[href*="item.html"]',onLeave:false});
+      // Item and claim-edit pages opened from here say "Back to claim"; the list's own return point survives browser Back.
+      U.trackReturn('claim-detail','Back to claim',{selector:'#claim-detail a[href*="item.html"], #claim-detail a[href*="claim.html"]',onLeave:false});
       const render=async()=>{clearPage();loading(true);box.attr('aria-busy','true');try{
         if(!validId(id))throw {status:404};
         const claim=(await get('claims.php',{id})).claims[0];
