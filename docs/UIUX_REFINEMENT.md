@@ -622,3 +622,22 @@ committed as `b5d2866` during the run.
 
 **Not verified here:** real phones (camera capture, touch), Safari and Firefox. Evidence:
 `C:\ReFind-Laravel\evidence\visual\round5-photo-search-20261127\` and the `batch-a-*` evaluation folders beside it.
+
+## Walkthrough fixes (November–December 2026)
+
+### Batch 1: photo search and accessibility (28 November 2026, gemini)
+
+Branch `fix/ui-1` off `develop` (`3f2cc1e`), implementing settled Batch 1 fixes from the November usability walkthrough triage.
+
+- **Fixed (7 items):**
+  - `AX-01` (`2821cd3`): explicit light-on-dark ink on `.photo-crop .photo-crop-tip`, `.photo-crop-note`, and `.photo-crop-error` in `public/css/polish.css` so light-theme `--muted` never overrides the dark crop stage.
+  - `AX-02` (`b136102`): moved photo-search validation errors out of the hidden chip into an inline visible `<p class="upload-status error photo-search-error" role="alert">` below the search bar in `public/js/photo-search.js`, cleared on valid upload/remove/clear/search, with capped camera styling (`aria-disabled="true"`) that still surfaces `"Maximum 3 photos — remove one to add another."` on click.
+  - `UX-08` (`715d900`): added `p.photo-search-notice` to `max-width: none` in `public/css/polish.css`, updated settled zero-match chip text to `"No close matches · N photo(s)"` in `public/js/photo-search.js`, and added a `"Showing all reports"` divider above BM's fallback queue in `public/js/bm.js`.
+  - `AX-08` (`6a72fea`): enlarged `.photo-search-remove` to a 32×32 px visible button with a 44×44 px `::after` hit area and 16 px thumbnail spacing on phones and coarse pointers in `public/css/polish.css`.
+  - `AX-05` (`1694db9`): added a translucent dark backdrop scrim (`rgb(5 9 18 / .58)`), dark-mode highlight border (`rgb(155 179 255 / .28)`), and solid dark surface behind open mobile Menu and `#appearance-panel` below 1000 px in `public/css/polish.css`, stretching `#appearance-panel` to `left: 16px; right: 16px` below 480 px with zero layout shift.
+  - `AX-06` (`9b0109f`): darkened light-theme `--empty` (`#66738c` → `#56637a`) in `public/css/polish.css` for AA contrast on `"No photo"` placeholders, raised `.profile-photo-overlay` opacity to `0.68`, and gave dark-mode `.bm-queue-card.selected` / `:hover` chips a dark fill (`rgb(11 18 32 / .55)`) + 1 px highlight border (`rgb(155 179 255 / .32)`).
+  - `AX-07` (`06a2d4a`): shortened 390 px search placeholders on Home (`"Search found items..."`), Explore (`"Search items..."`), and BM Pickups (`"Search item, claimant or area"`), plus Explore's Campus area default (`"All areas"`).
+- **Skipped (conditional):** `AX-03` (130 of 199 `font-size` rules live in the four pinned native stylesheets; skipped per brief with a proposal in the batch report).
+- **Files:** `public/css/polish.css`, `public/js/photo-search.js`, `public/js/bm.js`, `public/js/student.js`, `resources/views/home.blade.php`, `resources/views/browse.blade.php`, `docs/SOURCE_PROVENANCE.json` (33 pinned native files untouched).
+- **Checks:** `node --check` on changed JS (ok), `php -l` on changed Blade views (ok), `tools/ci-static-checks.py` (0 FAIL), before/after captures via `p8_envelope.py` (`REFIND_VISUAL_PROVIDER=fake`, 36 pairs, CLS unchanged, overlap `clear`, guard blocked 0, JS/5xx errors 0, `restore identical: True`), `tools/test-visual-http.py` (29/29) and `tools/test-visual-ui.py` (44/44, `restore identical: True`). Evidence: `C:\ReFind-Laravel\evidence\ui-fixes-20261128\gemini-batch1.md`.
+
