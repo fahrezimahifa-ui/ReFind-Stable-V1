@@ -841,3 +841,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .item-notice-action{margin-top:10px}
 .item-notice-action .btn{width:auto}
 @media(max-width:679px){.item-notice-action .btn{width:100%}}
+/* Walkthrough fixes batch 5 (UX-18): distinguish already-rejected Related reports cards cleanly. */
+.discovery-card.is-claim-rejected{opacity:.78}
+.discovery-card.is-claim-rejected:hover,.discovery-card.is-claim-rejected:focus-within{opacity:1}
+.discovery-card .card-claim-status.is-rejected{display:inline-flex;align-items:center;width:fit-content;margin:6px 0 0;padding:4px 9px;border:1px solid var(--danger-line);border-radius:var(--radius-status);background:var(--danger-bg);color:var(--danger);font-size:12px;font-weight:700;line-height:1.3}

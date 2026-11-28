@@ -135,7 +135,11 @@ $(async function(){
     switch(item.status_code){
       case 'OPEN':return own?{text:lost?'No possible matches yet. ReFind notifies you when a similar Found report is added.':'ReFind suggests this report to students with similar Lost reports. Building Management verifies any claim before the item is returned.'}:invite?{text:invite}:null;
       case 'UNDER_REVIEW':return {text:'Building Management is reviewing this report.'};
-      case 'POTENTIAL_MATCH':if(own&&lost)return item.matches.length?{text:readOnly?'Compare the related reports.':'Compare the related reports. If one is yours, open it and choose “I think this is mine”.',href:'#match-section',label:'Compare matches'}:{text:'A possible match was suggested. Open the related report to compare the details.'};
+      case 'POTENTIAL_MATCH':if(own&&lost){
+          const allRejected=item.matches.length>0&&item.matches.every(m=>m.own_claim?.claim_status==='REJECTED');
+          if(allRejected)return {text:item.matches.length===1?'Your claim on the suggested report was rejected. ReFind will notify you if another similar Found report is added.':'Your claims on the suggested reports were rejected. ReFind will notify you if another similar Found report is added.'};
+          return item.matches.length?{text:readOnly?'Compare the related reports.':'Compare the related reports. If one is yours, open it and choose “I think this is mine”.',href:'#match-section',label:'Compare matches'}:{text:'A possible match was suggested. Open the related report to compare the details.'};
+        }
         return own?{text:'Similar Lost reports exist. Building Management verifies any claim before the item is returned.'}:invite?{text:invite}:null;
       case 'VERIFICATION':return claim==='NEED_MORE_INFO'?{text:readOnly?'Building Management asked for more details.':'Building Management asked for more details. Choose “Update my claim” to reply.'}:claim==='PENDING'?{text:'Your claim is being reviewed. You will get a notification with the decision.'}:{text:'Building Management is reviewing a claim. Ownership has not been decided yet.'};
       case 'HANDOVER':return claim==='APPROVED'?{text:'Your claim was approved. Building Management arranges the pickup time and place with you; see “Follow my claim”.'}:{text:'Ownership is verified. Building Management arranges pickup with the verified owner.'};
@@ -198,7 +202,18 @@ $(async function(){
       if(item.matched_item_id){notice.append($('<p>').text('Linked to a verified matching report.'),U.navAction('Open linked report',U.itemUrl(item.matched_item_id))).prop('hidden',false);}
       if(['RESOLVED','UNCLAIMED_CLOSED'].includes(item.status_code))note('This report is read-only and no longer receives claims.');
       renderJourney(item,linkedClaim,ownSuggestedFound);
-      $('#match-section')[String(item.reporter_user_id)===String(app.state.user?.id)&&item.item_type==='LOST'&&item.matches.length?'insertBefore':'insertAfter']('.journey-section').prop('hidden',!item.matches.length);$('#item-matches').empty();const sameScore=new Set(item.matches.map(match=>match.match_score)).size<=1;item.matches.forEach(match=>$('#item-matches').append(U.card(match,{showScore:!sameScore})));$('#item-content').prop('hidden',false);loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
+      $('#match-section')[isReporter&&item.item_type==='LOST'&&item.matches.length?'insertBefore':'insertAfter']('.journey-section').prop('hidden',!item.matches.length);$('#item-matches').empty();
+      const matches=[...(item.matches||[])].sort((a,b)=>(a.own_claim?.claim_status==='REJECTED'?1:0)-(b.own_claim?.claim_status==='REJECTED'?1:0));
+      const sameScore=new Set(matches.map(match=>match.match_score)).size<=1;
+      matches.forEach(match=>{
+        const matchCard=U.card(match,{showScore:!sameScore});
+        if(match.own_claim?.claim_status==='REJECTED'){
+          matchCard.addClass('is-claim-rejected');
+          matchCard.find('.discovery-body').append($('<p>').addClass('card-meta card-claim-status is-rejected').text('Your claim was rejected'));
+        }
+        $('#item-matches').append(matchCard);
+      });
+      $('#item-content').prop('hidden',false);loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
     $('#item-matches,#item-notice').off('click.itemreturn').on('click.itemreturn','a[href*="item.html"]',()=>{if(item)U.pushItemReturn('Back to '+shortBackTitle(U.titleParts(item.title).display),itemOriginKey);});
     $('#gallery-open').on('click',function(){if(!item?.photos.length)return;dialogTrigger=this;$('#enlarged-photo').attr({src:item.photos[photoIndex],alt:item.title});document.querySelector('#photo-dialog').showModal();});bindRetry(load);await load();
   }
