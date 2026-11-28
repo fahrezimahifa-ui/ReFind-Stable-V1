@@ -364,6 +364,9 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 @media(max-width:1099px){.gallery-main:disabled{height:auto;min-height:56px;aspect-ratio:auto;padding:0;justify-content:flex-start}.gallery-main:disabled .no-photo:not([hidden]){justify-content:flex-start}}
 /* The Lost/Found date line sits at the bottom of every card, so dates line up across a row. */
 .discovery-card .card-meta.card-when{margin-top:auto}
+/* My Activity report cards carry status/next-step lines and action rows below the date, so keep title, location and
+   date grouped cleanly instead of opening a blank gap above .card-when; bottom footers keep margin-top: auto (AX-09). */
+#activity-results .discovery-card .card-meta.card-when{margin-top:-2px}
 /* No layout jumps: photos fade in once loaded (the frame is already reserved); skeletons match real card height;
    later loads keep the current cards, dimmed, until the new ones replace them; the count line keeps its height. */
 @media(prefers-reduced-motion:no-preference){.card-media img,.gallery-main img{transition:opacity 150ms ease}}
