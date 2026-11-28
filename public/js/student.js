@@ -97,7 +97,7 @@ $(async function(){
   const actorNames={you:'You',building_management:'Building Management',reporter:'Reporter',student:'A student',system:'ReFind'};
   const stepOf=code=>Math.max(0,journeySteps.findIndex(step=>step.codes.includes(code)));
   function relativeTime(value){const seconds=(new Date(value)-Date.now())/1000,format=new Intl.RelativeTimeFormat('en',{numeric:'auto'});if(Math.abs(seconds)<45)return 'Just now';for(const [limit,unit,size] of [[3600,'minute',60],[86400,'hour',3600],[604800,'day',86400],[2629800,'week',604800],[31557600,'month',2629800]])if(Math.abs(seconds)<limit)return format.format(Math.round(seconds/size),unit).replace(/^./,c=>c.toUpperCase());return format.format(Math.round(seconds/31557600),'year').replace(/^./,c=>c.toUpperCase());}
-  function renderJourney(item){
+  function renderJourney(item,linkedClaim=null){
     const current=stepOf(item.status_code),closed=item.status_code==='UNCLAIMED_CLOSED',visited=new Set([0,...item.history.map(event=>stepOf(event.status_code))]);
     const steps=$('#item-journey').empty();
     journeySteps.forEach((step,index)=>{
@@ -107,7 +107,7 @@ $(async function(){
       if(state==='current')entry.attr('aria-current','step').append($('<span>').addClass('journey-now').attr('aria-hidden','true').text('Now'));
       steps.append(entry);
     });
-    const step=journeyNext(item);
+    const step=journeyNext(item,linkedClaim);
     $('#journey-note').text(step?.text||'').prop('hidden',!step);
     if(step?.href)$('#journey-note').append(' ',$('<a>').addClass('text-link').attr('href',step.href).text(step.label));
     const log=$('#item-history').empty();
@@ -117,8 +117,16 @@ $(async function(){
     if(!item.history.length)log.append($('<li>').addClass('history-entry').text('No history events recorded.'));
   }
   // One plain next step for the current status, written for whoever is viewing (reporter, claimant or other student).
-  function journeyNext(item){
+  function journeyNext(item,linkedClaim=null){
     const own=String(item.reporter_user_id)===String(app.state.user?.id),lost=item.item_type==='LOST',claim=item.own_claim?.claim_status,readOnly=document.body.dataset.claimsReadOnly==='true';
+    if(own&&lost&&linkedClaim&&!['RESOLVED','UNCLAIMED_CLOSED'].includes(item.status_code)){
+      const needsInfo=linkedClaim.claim_status==='NEED_MORE_INFO',approved=linkedClaim.claim_status==='APPROVED';
+      return {
+        text:needsInfo?'Building Management asked for more details on your linked claim.':approved?'Your linked claim was approved. Follow your pickup details in My Activity.':'Your linked claim is being reviewed. You do not need to submit another claim.',
+        href:U.claimDetailUrl(linkedClaim.claim_id),
+        label:needsInfo&&!readOnly?'Answer Building Management’s question':'Follow my claim'
+      };
+    }
     const invite=item.can_claim&&!readOnly?'If this is yours, choose “I think this is mine” to send private ownership details.':item.can_report_found?'If you found this item, choose “I found this item” to report it.':'';
     switch(item.status_code){
       case 'OPEN':return own?{text:lost?'No possible matches yet. ReFind notifies you when a similar Found report is added.':'ReFind suggests this report to students with similar Lost reports. Building Management verifies any claim before the item is returned.'}:invite?{text:invite}:null;
@@ -139,6 +147,15 @@ $(async function(){
     async function load(){clearPage();loading(true);try{item=(await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
       $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
       const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true',staffReportsUnavailable=document.body.dataset.staffReportsUnavailable==='true';
+      const isReporter=String(item.reporter_user_id)===String(app.state.user?.id);
+      let linkedClaim=null;
+      if(app.state.user?.role==='STUDENT'&&isReporter&&item.item_type==='LOST'&&(!item.can_edit||item.status_code==='HANDOVER'||item.matched_item_id)){
+        const ownClaims=await fetchOwnClaims().catch(()=>[]);
+        const priority={NEED_MORE_INFO:0,APPROVED:1,PENDING:2};
+        linkedClaim=ownClaims
+          .filter(c=>String(c.related_lost_item_id)===String(item.item_id)&&Object.prototype.hasOwnProperty.call(priority,c.claim_status))
+          .sort((a,b)=>priority[a.claim_status]-priority[b.claim_status])[0]||null;
+      }
       const actions=$('#item-actions').empty(),notice=$('#item-notice').prop('hidden',true).empty(),note=text=>notice.append($('<p>').text(text)).prop('hidden',false);
       if(item.can_claim&&!claimsReadOnly)actions.append($('<a>').addClass('btn btn-primary').attr('href',U.claimUrl(id)).text(item.own_claim?'Update my claim':'I think this is mine'));
       if(item.can_report_found)actions.append(U.navAction('I found this item',app.base+'report.html?type=found&from='+encodeURIComponent(id)));
@@ -146,15 +163,26 @@ $(async function(){
       if(item.own_claim){const own=item.own_claim;notice.append($('<p>').append($('<span>').addClass('note-label').text('Your claim:'),' '+U.claimNames[own.claim_status]+(own.review_note?' · '+own.review_note:''))).prop('hidden',false);if(own.claim_status==='REJECTED')note('A rejected claim is final for this item.');if(own.claim_status==='APPROVED'&&!handoversUnavailable)note('Your pickup details are in My Activity.');actions.append($('<a>').addClass('btn btn-outline').attr('href',U.claimDetailUrl(own.claim_id)).text('Follow my claim'));}
       // A Found report does not prove where the item is now; only the verified owner receives pickup details.
       if(item.item_type==='FOUND'&&app.state.user?.role==='STUDENT'&&['OPEN','UNDER_REVIEW','POTENTIAL_MATCH','VERIFICATION'].includes(item.status_code)){
-        if(String(item.reporter_user_id)===String(app.state.user.id)){note('If you still have this item, contact Building Management to ask how to hand it in. They verify any claim before it is returned.');notice.append(U.deskCard(refs.pickup_desk));}
+        if(isReporter){note('If you still have this item, contact Building Management to ask how to hand it in. They verify any claim before it is returned.');notice.append(U.deskCard(refs.pickup_desk));}
         else note('Found items are returned only after Building Management verifies an ownership claim. The pickup time and place are shared with the verified owner.');
       }
       if(item.can_edit)actions.append($('<a>').addClass('btn btn-outline').attr('href',app.base+'report.html?edit='+id).text('Edit report'),$('<button>').addClass('btn btn-danger-outline btn-report-delete').attr({type:'button',id:'delete-report'}).text('Delete report').on('click',function(){requestDelete(id,load,this);}));
-      else if(item.edit_locked_reason)note(item.edit_locked_reason);
+      else if(item.edit_locked_reason){
+        note(item.edit_locked_reason);
+        if(linkedClaim){
+          const needsInfo=linkedClaim.claim_status==='NEED_MORE_INFO';
+          if(needsInfo)notice.append($('<p>').addClass('item-notice-detail').text('Building Management asked for more details on your linked claim.'));
+          notice.append($('<div>').addClass('item-notice-action').append(
+            $('<a>').addClass('btn btn-primary').attr('href',U.claimDetailUrl(linkedClaim.claim_id)).text(needsInfo&&!claimsReadOnly?'Answer Building Management’s question':'Follow my claim')
+          ));
+        }
+      }else if(linkedClaim&&!item.own_claim){
+        actions.append($('<a>').addClass('btn btn-outline').attr('href',U.claimDetailUrl(linkedClaim.claim_id)).text('Follow my claim'));
+      }
       if(!staffReportsUnavailable&&app.state.user?.role==='BUILDING_MANAGEMENT')actions.append(U.navAction('Open in Review Queue',app.base+'admin.html?tab=reports&report='+encodeURIComponent(id)));
       if(item.matched_item_id){notice.append($('<p>').text('Linked to a verified matching report.'),U.navAction('Open linked report',U.itemUrl(item.matched_item_id))).prop('hidden',false);}
       if(['RESOLVED','UNCLAIMED_CLOSED'].includes(item.status_code))note('This report is read-only and no longer receives claims.');
-      renderJourney(item);
+      renderJourney(item,linkedClaim);
       $('#match-section')[String(item.reporter_user_id)===String(app.state.user?.id)&&item.item_type==='LOST'&&item.matches.length?'insertBefore':'insertAfter']('.journey-section').prop('hidden',!item.matches.length);$('#item-matches').empty();const sameScore=new Set(item.matches.map(match=>match.match_score)).size<=1;item.matches.forEach(match=>$('#item-matches').append(U.card(match,{showScore:!sameScore})));$('#item-content').prop('hidden',false);loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
     $('#gallery-open').on('click',function(){if(!item?.photos.length)return;dialogTrigger=this;$('#enlarged-photo').attr({src:item.photos[photoIndex],alt:item.title});document.querySelector('#photo-dialog').showModal();});bindRetry(load);await load();
   }

@@ -835,3 +835,9 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .empty-state-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-top:14px}
 .empty-state-actions .btn{margin-top:0}
 @media(max-width:479px){.empty-state-actions .btn{width:100%}}
+/* Walkthrough fixes batch 5 (UX-15): inline Follow my claim / Answer question CTA inside #item-notice. */
+#item-notice p:last-child{margin-bottom:0}
+#item-notice .item-notice-detail{color:var(--ink);font-weight:500}
+.item-notice-action{margin-top:10px}
+.item-notice-action .btn{width:auto}
+@media(max-width:679px){.item-notice-action .btn{width:100%}}
