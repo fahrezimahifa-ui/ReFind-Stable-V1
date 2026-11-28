@@ -79,7 +79,7 @@ final class ClaimApprovalContractTest extends TestCase
             $this->assertSame([], $this->rows('SELECT match_id FROM item_matches WHERE found_item_id=?', [$found]), 'suggestions of the assigned Found removed');
             $handovers = $this->rows('SELECT * FROM handovers WHERE claim_id=?', [$winner]);
             $this->assertCount(1, $handovers);
-            $this->assertSame([$handover, 'PENDING', '38', (string) $this->bm, 'Awaiting a pickup appointment.', null, null], [(string) $handovers[0]['handover_id'], $handovers[0]['handover_status'], (string) $handovers[0]['pickup_location_id'], (string) $handovers[0]['handled_by_user_id'], $handovers[0]['notes'], $handovers[0]['scheduled_at'], $handovers[0]['completed_at']]);
+            $this->assertSame([$handover, 'PENDING', '35', (string) $this->bm, 'Awaiting a pickup appointment.', null, null], [(string) $handovers[0]['handover_id'], $handovers[0]['handover_status'], (string) $handovers[0]['pickup_location_id'], (string) $handovers[0]['handled_by_user_id'], $handovers[0]['notes'], $handovers[0]['scheduled_at'], $handovers[0]['completed_at']]);
             $this->assertSame([
                 [$this->studentB, 'STATUS_CHANGED', 'Ready for pickup', 'Owner verified by Building Management for "Phase six synthetic report" — they will arrange pickup with the owner.', $found, null],
                 [$c, 'CLAIM_REJECTED', 'Claim closed', 'Another ownership claim for "Phase six synthetic report" was verified by Building Management.', $found, $loser],

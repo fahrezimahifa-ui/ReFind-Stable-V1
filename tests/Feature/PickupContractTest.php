@@ -89,7 +89,7 @@ final class PickupContractTest extends TestCase
             $mine = $this->getJson('/api/handovers.php')->assertOk()->json();
             $this->assertSame(1, $mine['total']);
             $record = $mine['handovers'][0];
-            $this->assertSame([(string) $handover, (string) $claim, (string) $found, (string) $lost, 'PENDING', '38'], [$record['handover_id'], $record['claim_id'], $record['item_id'], $record['related_lost_item_id'], $record['handover_status'], $record['pickup_location_id']]);
+            $this->assertSame([(string) $handover, (string) $claim, (string) $found, (string) $lost, 'PENDING', '35'], [$record['handover_id'], $record['claim_id'], $record['item_id'], $record['related_lost_item_id'], $record['handover_status'], $record['pickup_location_id']]);
             foreach (['claimant_email', 'claimant_student_id', 'revision', 'operations', 'audit', 'claim_status', 'claimant_user_id'] as $private) {
                 $this->assertArrayNotHasKey($private, $record, 'claimant view omits '.$private);
             }
@@ -173,7 +173,7 @@ final class PickupContractTest extends TestCase
             $this->assertSame(['SCHEDULED', '36', $utc, (string) $this->bm, 'Pickup scheduled by BM.', null], [$row['handover_status'], (string) $row['pickup_location_id'], $row['scheduled_at'], (string) $row['handled_by_user_id'], $row['notes'], $row['completed_at']]);
             $note = 'Pickup appointment scheduled or updated.';
             $this->assertSame([[$found, 'HANDOVER', $note, $this->bm], [$lost, 'HANDOVER', $note, $this->bm]], $this->historySince($h), 'both locked reports receive the history row');
-            $message = 'BM #'.$this->bm.' schedule. Before: PENDING / location 38 / unscheduled. After: SCHEDULED / location 36 / '.$iso.'.';
+            $message = 'BM #'.$this->bm.' schedule. Before: PENDING / location 35 / unscheduled. After: SCHEDULED / location 36 / '.$iso.'.';
             $this->assertSame([[$bm2, 'HANDOVER_SCHEDULE', 'Pickup scheduled', $message, $found, $claim], [$this->studentA, 'HANDOVER_SCHEDULE', 'Pickup scheduled', $message, $found, $claim]], $this->notificationsSince($n));
             $event = PickupEvent::parse($message);
             $this->assertSame(['schedule', 'PENDING', 'SCHEDULED', 'Gedung B', $iso, ''], [$event['operation'], $event['before']['status'], $event['after']['status'], $event['after']['location'], $event['after']['scheduled_at'], $event['reason']]);

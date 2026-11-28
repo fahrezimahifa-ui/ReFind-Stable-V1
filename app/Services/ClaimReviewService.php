@@ -210,7 +210,9 @@ final class ClaimReviewService
             unset($lost);
         }
         $this->effects->statusChange($found, 'HANDOVER', $actor, 'Ownership verified by Building Management. Item is ready for pickup.');
-        $db->insert("INSERT INTO handovers(claim_id,pickup_location_id,handled_by_user_id,notes) VALUES (?,?,?,'Awaiting a pickup appointment.')", [(int) $claim['claim_id'], $found['location_id'] ? (int) $found['location_id'] : null, $actor]);
+        $desk = $db->selectOne("SELECT location_id FROM campus_locations WHERE location_kind='AREA' AND is_active=1 AND (location_code='gedung-a' OR location_name='Gedung A') ORDER BY location_code='gedung-a' DESC, location_id LIMIT 1");
+        $pickupLocationId = $desk ? (int) $desk->location_id : ($found['location_id'] ? (int) $found['location_id'] : null);
+        $db->insert("INSERT INTO handovers(claim_id,pickup_location_id,handled_by_user_id,notes) VALUES (?,?,?,'Awaiting a pickup appointment.')", [(int) $claim['claim_id'], $pickupLocationId, $actor]);
         // Later history/notification inserts also change the insert ID, so capture it immediately.
         $handoverId = (string) $db->getPdo()->lastInsertId();
         unset($found);
