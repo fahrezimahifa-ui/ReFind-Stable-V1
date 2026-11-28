@@ -20,8 +20,12 @@ $(async function(){
   // until the new ones arrive. Either way the status text stays for screen readers only, so nothing is pushed down.
   function loading(value){const note=$('#page-loading').prop('hidden',!value),grid=note.nextAll('.discovery-grid').first();$('.skeleton-card').remove();note.removeClass('has-skeleton');grid.removeAttr('aria-busy');if(value&&grid.length){if(!grid.children().length)grid.append(U.skeleton(innerWidth>=1280?8:innerWidth>=680?6:2));else grid.attr('aria-busy','true');note.addClass('has-skeleton');}}
   function bindRetry(load){$('#retry-page').off('click.student').on('click.student',()=>load());}
-  // A missing or deleted record cannot be fixed by retrying, so offer a way out instead.
-  function showMissing(title='Report not found',detail='It may have been deleted, or the link is incomplete.'){loading(false);$('#retry-page,#page-feedback').prop('hidden',true);$('#page-missing').remove();$('<div>').attr('id','page-missing').append(U.empty(title,detail,backHref,fromNotifications||listReturn?backLabel:'Go to Explore')).insertAfter('#page-feedback');document.body.dataset.ready='true';}
+  // A missing or deleted record cannot be fixed by retrying, so offer a single clear way out instead.
+  function showMissing(title='Report not found',detail='It may have been deleted, or the link is incomplete.'){
+    loading(false);$('#retry-page,#page-feedback,#item-back,#back-to-item,#claim-back').prop('hidden',true);$('#page-missing').remove();
+    const missingEdit=page==='report'&&params.get('edit')!==null,missingHref=missingEdit?app.base+'my-reports.html':backHref,missingLabel=missingEdit?'Back to My Activity':(fromNotifications||itemReturn||listReturn?backLabel:'Go to Explore');
+    $('<div>').attr('id','page-missing').append(U.empty(title,detail,missingHref,missingLabel)).insertAfter('#page-feedback');document.body.dataset.ready='true';
+  }
   function failed(e){if(e.status===404||e.code==='invalid_id'){showMissing();return;}U.showError(e);$('#retry-page').prop('hidden',false);loading(false);}
   function clearPage(){ $('#page-feedback,#retry-page').prop('hidden',true); }
   function showList(selector,items,emptyTitle,emptyDetail){const box=$(selector).empty();if(!items.length)box.append(U.empty(emptyTitle,emptyDetail));else items.forEach(item=>box.append(U.card(item)));}
@@ -726,7 +730,7 @@ $(async function(){
       if(listReturn?.key==='my-reports')$('#claim-back').attr('href',listReturn.url).on('click',()=>U.markReturn());
       // Item and claim-edit pages opened from here say "Back to claim"; the list's own return point survives browser Back.
       U.trackReturn('claim-detail','Back to claim',{selector:'#claim-detail a[href*="item.html"], #claim-detail a[href*="claim.html"]',onLeave:false});
-      const render=async()=>{clearPage();loading(true);box.attr('aria-busy','true');try{
+      const render=async()=>{clearPage();loading(true);$('#claim-back').prop('hidden',false);box.attr('aria-busy','true');try{
         if(!validId(id))throw {status:404};
         const claim=(await get('claims.php',{id})).claims[0];
         let pickup=null;
@@ -736,7 +740,7 @@ $(async function(){
         document.title=U.titleParts(claim.title).display+' · Your claim · ReFind';
         loading(false);document.body.dataset.ready='true';
       }catch(e){box.removeAttr('aria-busy');
-        if(e.status===404||e.code==='invalid_id'){loading(false);box.empty().prop('hidden',false).append(U.empty('Claim not found','It may belong to another account, or the link is incomplete.',app.base+'my-reports.html?tab=claims','Back to My Activity'));document.body.dataset.ready='true';return;}
+        if(e.status===404||e.code==='invalid_id'){loading(false);$('#claim-back').prop('hidden',true);box.empty().prop('hidden',false).append(U.empty('Claim not found','It may belong to another account, or the link is incomplete.',app.base+'my-reports.html?tab=claims','Back to My Activity'));document.body.dataset.ready='true';return;}
         failed(e);}};
       bindRetry(render);await render();
     }
