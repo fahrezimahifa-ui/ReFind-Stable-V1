@@ -186,11 +186,12 @@ $(async function(){
     const publicUpload=enhanceUploadCap(new PhotoUpload('#public-upload',()=>4-keepPublic.length,busy),4,()=>keepPublic.length);
     const proofUpload=enhanceUploadCap(new PhotoUpload('#proof-upload',()=>2-($('#keep-proof').prop('checked')?savedProof.length:0),busy),2,()=>$('#keep-proof').prop('checked')?savedProof.length:0);
     function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#lost-evidence').prop('hidden',!lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
-      $('#report-intro').text(lost?'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.':'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.');$('#found-next').prop('hidden',lost||!!existing);$('#lost-next').prop('hidden',!lost||!!existing);if(existing)$('#report-type-note').text('The report type can’t be changed after a report is submitted.').prop('hidden',false);
+      $('#report-intro').text(lost?'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.':'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.');$('#found-next').prop('hidden',lost||!!existing);$('#lost-next').prop('hidden',!lost||!!existing);if(existing)$('#report-type-note').removeClass('report-type-callout').text('The report type can’t be changed after a report is submitted.').prop('hidden',false);
       $('#r-location-label').text(lost?'Last seen campus area *':'Found campus area *');$('#r-date-label').text(lost?'Date lost *':'Date found *');
       $('#private-heading').text(lost?'4 · Ownership details for Building Management':'4 · Private clue for Building Management');
       $('#private-intro').text(lost?'This helps Building Management verify that you are the owner and never appears on the public report. Private photos are visible to Building Management only.':'Note one detail that only the real owner would know, such as a mark or something inside. Building Management uses it to check claims; it never appears publicly.');
       $('#r-clue-label').text(lost?'A detail only the owner would know *':'A detail the owner should be able to describe *');
+      $('#report-visibility-private').text(lost?'Ownership details and private photos are seen only by Building Management.':'Your private clue is seen only by Building Management.');
       if(!existing)history.replaceState(null,'',app.base+'report.html?'+query({type:type.toLowerCase(),from:validId(from)?from:''}));}
     if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
       if(!$('#r-category').val())$('[data-error="category_id"]').text('The previous category is no longer offered. Choose a current one.').prop('hidden',false);
@@ -206,9 +207,9 @@ $(async function(){
     $('[data-report-type]').on('click',function(){
       if(existing)return;
       type=$(this).attr('data-report-type');
-      if(type==='FOUND'&&proofUpload.files.length){proofUpload.clear();$('#report-type-note').text('Your private photos were removed: Found reports use a private clue, not ownership photos.').prop('hidden',false);}
-      else if(type==='FOUND')proofUpload.clear();
-      else $('#report-type-note').prop('hidden',true);
+      if(type==='FOUND'&&proofUpload.files.length){proofUpload.clear();$('#report-type-note').addClass('report-type-callout').text('Your private photos were removed: Found reports use a private clue, not ownership photos.').prop('hidden',false);}
+      else if(type==='FOUND'){proofUpload.clear();$('#report-type-note').removeClass('report-type-callout').prop('hidden',true);}
+      else $('#report-type-note').removeClass('report-type-callout').prop('hidden',true);
       updateReportMode();
       autosave.syncKey(reportDraftKey());
     });
