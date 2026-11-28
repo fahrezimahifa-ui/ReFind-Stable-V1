@@ -205,6 +205,17 @@ try {
 
             return $n;
         }, array_filter($oracleNotifs, fn ($n) => ! in_array($n['notification_type'], ['REPORT_SUBMITTED', 'REPORT_DELETED'], true))));
+        // UX-21: automatic matching status transitions use plain-English wording and NULL system actor.
+        $snap['history'] = array_map(function ($h) {
+            if ($h['note'] === 'Rule-based possible matches are available. Ownership is not verified.') {
+                $h['note'] = 'Possible matches were suggested automatically. Ownership is not verified.';
+                $h['changed_by_user_id'] = null;
+            } elseif ($h['note'] === 'No current matching suggestions.') {
+                $h['changed_by_user_id'] = null;
+            }
+
+            return $h;
+        }, $snap['history']);
         $expected[] = $snap;
     }
     $startOperation('restore_controlled_before_laravel_replay');

@@ -161,4 +161,39 @@ final class Batch6ServerContractTest extends TestCase
             $this->getJson('/api/items.php?status=BOGUS')->assertBadRequest()->assertJsonPath('message', 'Invalid status filter.');
         });
     }
+
+    public function test_ux21_automatic_match_writes_system_actor_and_plain_history_note(): void
+    {
+        $this->withSnapshot(function () {
+            $today = app(ItemReadRepository::class)->campusToday();
+            $shared = [
+                'action' => 'create',
+                'title' => 'UX21 Platinum Mechanical Keyboard Case',
+                'description' => 'Brushed aluminum 65 percent keyboard carrying case.',
+                'category_id' => '1',
+                'location_id' => '35',
+                'date' => $today,
+                'time' => '',
+                'clue' => 'Orange keycap puller tucked inside mesh pocket.',
+            ];
+            $this->asUser($this->studentA);
+            $lostId = (string) $this->send('/api/items.php', ['type' => 'LOST'] + $shared)->assertCreated()->json('id');
+
+            $this->asUser($this->studentB);
+            $foundId = (string) $this->send('/api/items.php', ['type' => 'FOUND'] + $shared)->assertCreated()->json('id');
+
+            $expectedNote = 'Possible matches were suggested automatically. Ownership is not verified.';
+            foreach ([$lostId, $foundId] as $itemId) {
+                $rows = $this->rows('SELECT changed_by_user_id,note FROM item_status_history WHERE item_id=? AND note=?', [$itemId, $expectedNote]);
+                $this->assertCount(1, $rows);
+                $this->assertNull($rows[0]['changed_by_user_id']);
+            }
+
+            $this->asUser($this->studentA);
+            $history = $this->getJson('/api/items.php?id='.$lostId)->assertOk()->json('item.history');
+            $autoEntries = array_values(array_filter($history, fn ($h) => $h['note'] === $expectedNote));
+            $this->assertCount(1, $autoEntries);
+            $this->assertSame('system', $autoEntries[0]['actor']);
+        });
+    }
 }
