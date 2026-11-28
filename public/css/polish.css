@@ -816,3 +816,14 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .avatar-remove-dialog h2{font-size:22px;margin:0 0 8px}
 .avatar-remove-dialog p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
 .avatar-remove-dialog .btn-danger{--bs-btn-bg:var(--danger-solid);--bs-btn-border-color:var(--danger-solid);--bs-btn-hover-bg:var(--danger-hover);--bs-btn-hover-border-color:var(--danger-hover);--bs-btn-active-bg:var(--danger-pressed);--bs-btn-active-border-color:var(--danger-pressed)}
+/* Walkthrough fixes batch 5 (UX-06): inline urgent status cue beside "Follow my reports and claims" on signed-in Home. */
+#member-home .home-follow-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:44px;margin-top:var(--space-2)}
+#member-home .home-follow-row .home-follow{margin-top:0;min-height:44px;padding:4px 0}
+.home-urgent-cue{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:6px 13px;border:1px solid var(--info-line);border-radius:999px;background:var(--info-bg);color:var(--info);font-size:13px;font-weight:600;line-height:1.35;text-decoration:none;box-shadow:0 1px 2px rgb(20 32 62 / .05);transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.home-urgent-cue[hidden]{display:none}
+.home-urgent-cue::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.88}
+.home-urgent-cue:hover{border-color:var(--info);text-decoration:underline;text-underline-offset:2px}
+.home-urgent-cue.is-urgent{border-color:var(--warning-line);background:var(--warning-bg);color:var(--warning)}
+.home-urgent-cue.is-urgent:hover{background:var(--warning-active);border-color:var(--warning)}
+.home-urgent-cue:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.home-urgent-cue{transition:none}}

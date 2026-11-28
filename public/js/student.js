@@ -800,7 +800,40 @@ $(async function(){
         if(data.total&&currentPage>data.pages)return load(data.pages);
         $('#result-count').text(U.plural(data.total,'closed report'));showList('#history-results',data.items,'No history results','Try another view or search. Active reports are in Explore.');U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'history.html'+(query(values)?'?'+query(values):''));loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
     $('[data-history]').on('click',function(){tab=$(this).attr('data-history');load(1);});$('#history-q').on('input',()=>{clearTimeout(timer);timer=setTimeout(()=>load(1),200);});bindRetry(load);U.trackReturn('history','Back to History');await load();U.restoreReturn('history');}
-  async function homeDiscovery(){if(app.state.user?.role!=='STUDENT')return;U.trackReturn('home','Back to Home');try{const data=await get('items.php',{limit:4,active:'1'});showList('#home-reports',data.items,'No reports yet','Create a Lost or Found report to get started.');}catch(e){$('#home-reports').empty().append(U.empty('Recent reports could not load','Refresh the page to try again.'));}$('#home-discovery').prop('hidden',false);document.body.dataset.studentReady='true';U.restoreReturn('home');}
+  async function fetchOwnClaims(){
+    if(app.state.user?.role!=='STUDENT')return [];
+    const all=[];let p=1,d;
+    do{d=await get('claims.php',{page:p,limit:48});all.push(...d.claims);p++;}while(p<=d.pages);
+    return all;
+  }
+  async function homeDiscovery(){
+    if(app.state.user?.role!=='STUDENT')return;
+    U.trackReturn('home','Back to Home');
+    try{
+      const [data,claims,matches]=await Promise.all([
+        get('items.php',{limit:4,active:'1'}),
+        fetchOwnClaims().catch(()=>[]),
+        get('items.php',{mine:'1',status:'POTENTIAL_MATCH',limit:1}).catch(()=>null)
+      ]);
+      showList('#home-reports',data.items,'No reports yet','Create a Lost or Found report to get started.');
+      const replyCount=claims.filter(c=>c.claim_status==='NEED_MORE_INFO').length;
+      const pickupCount=claims.filter(c=>c.claim_status==='APPROVED'&&c.item_status==='HANDOVER').length;
+      const matchCount=Number(matches?.total||0);
+      const parts=[];
+      if(replyCount)parts.push(U.plural(replyCount,'claim')+(replyCount===1?' needs your reply':' need your reply'));
+      if(pickupCount)parts.push(pickupCount===1?'1 pickup ready':pickupCount+' pickups ready');
+      if(matchCount)parts.push(U.plural(matchCount,'possible match','possible matches'));
+      if(parts.length){
+        const urgent=replyCount>0||pickupCount>0;
+        $('#home-urgent-cue')
+          .text(parts.join(' · '))
+          .attr('href',app.base+(urgent?'my-reports.html?tab=claims':'my-reports.html?tab=reports'))
+          .toggleClass('is-urgent',urgent)
+          .prop('hidden',false);
+      }
+    }catch(e){$('#home-reports').empty().append(U.empty('Recent reports could not load','Refresh the page to try again.'));}
+    $('#home-discovery').prop('hidden',false);document.body.dataset.studentReady='true';U.restoreReturn('home');
+  }
   try{const state=await shell.ready;U.showFlash();$('[data-student-only]').prop('hidden',state.user?.role!=='STUDENT');if(page==='home'){await homeDiscovery();return;}if(!state.authenticated)return;visualEnabled=state.visual_search_enabled===true;refs=await app.request('references.php');const controllers={browse:discovery,item:itemDetail,report:reportForm,claim:claimForm,'my-reports':activity,notifications,history:historyPage};if(controllers[page])await controllers[page]();}catch(e){failed(e);$('#retry-page').off('click.student').on('click.student',()=>location.reload());}
 });
 
