@@ -414,6 +414,23 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .detail-card>.detail-meta::before{content:"";position:absolute;top:0;left:6%;right:6%;height:1px;background:linear-gradient(90deg,transparent,var(--line) 18%,var(--line) 82%,transparent);pointer-events:none}
 .detail-card>.detail-meta{position:relative}
 @media(min-width:680px){.detail-card>.detail-meta::after{top:calc(var(--space-3) + 4px)}}
+/* My Activity: inline tab counts, attention dot on Claims, and secondary filter chips (UX-24). */
+.activity-tabs .type-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.tab-count{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;opacity:.85}
+.tab-attention-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--warning)}
+.tab-attention-dot[hidden]{display:none}
+@media(forced-colors:active){.tab-attention-dot{background:Highlight}}
+.activity-subfilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 12px}
+.activity-subfilters[hidden]{display:none}
+.subfilter-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:38px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--glass-control);color:var(--muted);font-size:13px;font-weight:600}
+.subfilter-chip:hover{background:var(--primary-soft);border-color:var(--primary);color:var(--navy)}
+.subfilter-chip.active{background:var(--primary-soft);border-color:var(--primary);color:var(--navy)}
+.subfilter-chip:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.empty-state .btn+.btn{margin-left:10px}
+@media(max-width:767px){
+  .activity-tabs>.type-tab{flex-wrap:wrap;padding-inline:6px;gap:2px 4px;font-size:13px;line-height:1.25}
+  .subfilter-chip{min-height:44px;padding:8px 14px;font-size:14px}
+}
 /* My Activity claim cards: the title opens the item; actions line up along the bottom of each row. */
 .activity-card .activity-title-link{color:var(--ink);text-decoration:none}
 .activity-card .activity-title-link:hover{color:var(--primary-hover);text-decoration:underline}

@@ -376,9 +376,56 @@ $(async function(){
   }
   async function activity(){
     let tab=['reports','claims','closed'].includes(params.get('tab'))?params.get('tab'):'reports',currentPage=validPage(params.get('page'));
+    let reportType=['LOST','FOUND'].includes((params.get('type')||'').toUpperCase())?params.get('type').toUpperCase():'';
+    let claimsFilter=['active','past'].includes(params.get('filter'))?params.get('filter'):'all';
     const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true';
     // An older ?tab=claims&claim= link still highlights that card once; later tab or page changes do not bring it back.
     let highlight=tab==='claims'&&validId(params.get('claim'))?params.get('claim'):null;
+    const tabCounts={reports:null,claims:null,closed:null,attention:false};
+    function renderTabCounts(){
+      [['reports',tabCounts.reports],['claims',tabCounts.claims],['closed',tabCounts.closed]].forEach(([key,n])=>{
+        $('[data-tab-count="'+key+'"]').text(typeof n==='number'?' ('+n+')':'');
+      });
+      $('#claims-attention-dot,#claims-attention-sr').prop('hidden',!tabCounts.attention);
+    }
+    function claimPriority(claim,pickup){
+      const returned=pickup?.handover_status==='COMPLETED',scheduled=pickup?.handover_status==='SCHEDULED';
+      if(claim.claim_status==='NEED_MORE_INFO')return 0;
+      if(claim.claim_status==='APPROVED'&&scheduled&&U.pickupPastDue(pickup))return 1;
+      if(claim.claim_status==='APPROVED'&&scheduled)return 2;
+      if(claim.claim_status==='APPROVED'&&!returned)return 3;
+      if(claim.claim_status==='PENDING')return 4;
+      if(returned)return 5;
+      if(claim.claim_status==='WITHDRAWN')return 6;
+      return 7;
+    }
+    const isActiveClaim=(claim,pickup)=>claimPriority(claim,pickup)<=4;
+    const claimNeedsAction=(claim,pickup)=>claim.claim_status==='NEED_MORE_INFO'||(claim.claim_status==='APPROVED'&&pickup?.handover_status==='SCHEDULED');
+    async function fetchAllClaimsAndPickups(){
+      const allClaims=[],handover=[];
+      let p=1,d;
+      do{d=await get('claims.php',{page:p,limit:48});allClaims.push(...d.claims);p++;}while(p<=d.pages);
+      if(!handoversUnavailable){
+        let pickupPage=1,pickups;
+        do{pickups=await get('handovers.php',{page:pickupPage,limit:48});handover.push(...pickups.handovers);pickupPage++;}
+        while(pickupPage<=pickups.pages);
+      }
+      tabCounts.claims=allClaims.length;
+      tabCounts.attention=allClaims.some(c=>claimNeedsAction(c,handover.find(h=>h.claim_id===c.claim_id)));
+      return {allClaims,handover};
+    }
+    let summarySeq=0;
+    async function syncMissingCounts(force=false){
+      const seq=++summarySeq;
+      try{
+        const tasks=[];
+        if(force||tabCounts.reports===null)tasks.push(get('items.php',{mine:1,active:1,limit:1}).then(d=>{if(seq===summarySeq)tabCounts.reports=d.total;}));
+        if(force||tabCounts.closed===null)tasks.push(get('items.php',{mine:1,closed:1,limit:1}).then(d=>{if(seq===summarySeq)tabCounts.closed=d.total;}));
+        if(force||tabCounts.claims===null)tasks.push(fetchAllClaimsAndPickups());
+        if(tasks.length)await Promise.all(tasks);
+        if(seq===summarySeq)renderTabCounts();
+      }catch{}
+    }
     // Approved, no time yet: the claim page says what happens next.
     const approvedNext='Approved. Building Management will set a pickup time and notify you.';
     const defaultPickupNotes=new Set(['Awaiting a pickup appointment.','Arrange pickup with Building Management.','Pickup scheduled by BM.','Physical return confirmed by BM.']);
@@ -514,45 +561,79 @@ $(async function(){
     }
     // The current cards stay (dimmed, aria-busy) until the new ones are built, so changing tab or page never collapses
     // the grid. New cards are built off-page in `box` and swapped in at once.
-    async function load(next=currentPage){currentPage=next;clearPage();loading(true);tabState('[data-activity]','data-activity',tab);const results=$('#activity-results').attr('aria-busy','true'),box=$('<div>');try{
+    async function load(next=currentPage,refreshSummary=false){currentPage=next;clearPage();loading(true);tabState('[data-activity]','data-activity',tab);$('#report-type-filters').prop('hidden',tab!=='reports');$('#claim-status-filters').prop('hidden',tab!=='claims');tabState('[data-report-filter]','data-report-filter',reportType);tabState('[data-claim-filter]','data-claim-filter',claimsFilter);const results=$('#activity-results').attr('aria-busy','true'),box=$('<div>');try{
       let focusTarget=null;const claimTarget=tab==='claims'?highlight:null;
       if(tab==='claims'){
-        const data=await get('claims.php',{page:currentPage,limit:24}),handover=[];
-        if(!handoversUnavailable){
-          let pickupPage=1,pickups;
-          do{pickups=await get('handovers.php',{page:pickupPage,limit:48});handover.push(...pickups.handovers);pickupPage++;}
-          while(pickupPage<=pickups.pages);
-        }
-        if(claimTarget&&!data.claims.some(c=>c.claim_id===claimTarget)){
-          try{const specific=await get('claims.php',{id:claimTarget});data.claims.unshift(...specific.claims);}
-          catch(e){
-            if(e.status!==404)throw e;
-            box.append($('<p>').attr('role','status').text('The linked claim is unavailable.'));
+        const {allClaims,handover}=await fetchAllClaimsAndPickups();
+        const pickupOf=claim=>handover.find(h=>h.claim_id===claim.claim_id);
+        const sorted=[...allClaims].sort((a,b)=>{
+          const pa=claimPriority(a,pickupOf(a)),pb=claimPriority(b,pickupOf(b));
+          if(pa!==pb)return pa-pb;
+          const ta=new Date(a.updated_at||a.created_at||0).getTime(),tb=new Date(b.updated_at||b.created_at||0).getTime();
+          if(tb!==ta)return tb-ta;
+          return Number(b.claim_id)-Number(a.claim_id);
+        });
+        const activeCount=sorted.filter(c=>isActiveClaim(c,pickupOf(c))).length,pastCount=sorted.length-activeCount;
+        $('[data-claim-count="active"]').text(' ('+activeCount+')');
+        $('[data-claim-count="past"]').text(' ('+pastCount+')');
+        let list=claimsFilter==='active'?sorted.filter(c=>isActiveClaim(c,pickupOf(c))):claimsFilter==='past'?sorted.filter(c=>!isActiveClaim(c,pickupOf(c))):sorted;
+        if(claimTarget&&!list.some(c=>c.claim_id===claimTarget)){
+          if(claimsFilter!=='all'&&sorted.some(c=>c.claim_id===claimTarget)){claimsFilter='all';tabState('[data-claim-filter]','data-claim-filter',claimsFilter);list=sorted;}
+          else{
+            try{const specific=await get('claims.php',{id:claimTarget});list=[...specific.claims,...list];}
+            catch(e){
+              if(e.status!==404)throw e;
+              box.append($('<p>').attr('role','status').text('The linked claim is unavailable.'));
+            }
           }
         }
-        if(data.total&&currentPage>data.pages)return load(data.pages);
+        const perPage=24,pages=Math.max(1,Math.ceil(list.length/perPage));
+        if(list.length&&currentPage>pages)return load(pages,refreshSummary);
+        if(claimTarget){const idx=list.findIndex(c=>c.claim_id===claimTarget);if(idx>=0)currentPage=Math.floor(idx/perPage)+1;}
+        const pageClaims=list.slice((currentPage-1)*perPage,currentPage*perPage);
         // Each card shows its item's photo and place: one public item read per distinct item on this page, in parallel,
         // before the cards are built (the current cards stay meanwhile), so nothing pops in afterwards.
         const items={};
-        await Promise.all([...new Set(data.claims.map(claim=>claim.item_id))].map(async id=>{try{items[id]=(await get('items.php',{id})).item;}catch(e){if(![403,404].includes(e.status))throw e;}}));
-        data.claims.forEach(claim=>{
-          const pickup=handover.find(h=>h.claim_id===claim.claim_id);
-          box.append(claimActivityCard(claim,pickup,items[claim.item_id]));
-        });if(!data.claims.length)box.append(U.empty('No claims yet',claimsReadOnly?'Your submitted claims appear here.':'Open an eligible Found report to submit ownership details.',app.base+'browse.html?type=FOUND','Explore Found reports'));$('#activity-count').text(U.plural(data.total,'claim'));U.pager(data,next=>{highlight=null;return load(next);},'#activity-count');
-      }else{const data=await get('items.php',{mine:1,page:currentPage,limit:24,...(tab==='closed'?{closed:1}:{active:1})});
-        if(data.total&&currentPage>data.pages)return load(data.pages);
+        await Promise.all([...new Set(pageClaims.map(claim=>claim.item_id))].map(async id=>{try{items[id]=(await get('items.php',{id})).item;}catch(e){if(![403,404].includes(e.status))throw e;}}));
+        pageClaims.forEach(claim=>{
+          box.append(claimActivityCard(claim,pickupOf(claim),items[claim.item_id]));
+        });
+        if(!pageClaims.length){
+          if(claimsFilter==='active'&&pastCount)box.append(U.empty('No active claims','All of your claims are finished. Switch to Past to view them.').append($('<button>').addClass('btn btn-outline').attr('type','button').text('Show past claims').on('click',()=>{claimsFilter='past';highlight=null;load(1);})));
+          else if(claimsFilter==='past'&&activeCount)box.append(U.empty('No past claims','Your active claims are still in progress.').append($('<button>').addClass('btn btn-outline').attr('type','button').text('Show active claims').on('click',()=>{claimsFilter='active';highlight=null;load(1);})));
+          else box.append(U.empty('No claims yet',claimsReadOnly?'Your submitted claims appear here.':'Open an eligible Found report to submit ownership details.',app.base+'browse.html?type=FOUND','Explore Found reports'));
+        }
+        const summaryLabel=claimsFilter==='active'?'active claim':claimsFilter==='past'?'past claim':'claim';
+        $('#activity-count').text(U.plural(list.length,summaryLabel)+(claimsFilter==='all'&&activeCount&&pastCount?' · active first':''));
+        U.pager({page:currentPage,pages},next=>{highlight=null;return load(next);},'#activity-count');
+      }else{const data=await get('items.php',{mine:1,page:currentPage,limit:24,...(tab==='closed'?{closed:1}:{active:1,...(reportType?{type:reportType}:{})})});
+        if(data.total&&currentPage>data.pages)return load(data.pages,refreshSummary);
+        if(tab==='closed')tabCounts.closed=data.total;
+        else if(!reportType)tabCounts.reports=data.total;
         data.items.forEach(item=>{const card=U.card(item),step=tab==='reports'?activityNext(item):null;
           const index=item.visual_index;if(index&&(index.ready||index.pending||index.failed))card.find('.discovery-body').append($('<p>').addClass('card-meta visual-index-status').text('Photo indexing · '+index.ready+' searchable · '+index.pending+' pending · '+index.failed+' failed'));
           if(step){const line=$('<p>').addClass('card-next').text(step.text);if(step.href)line.append(step.text?' ':'',$('<a>').addClass('text-link').attr('href',step.href).text(step.label));card.find('.discovery-body').append(line);}
           // Delete stays available (with its confirmation) but no longer competes visually with Edit.
-          if(item.can_edit)card.append($('<div>').addClass('own-report-actions').append(U.navAction('Edit report',app.base+'report.html?edit='+item.item_id),$('<button>').addClass('text-button danger-text btn-report-delete record-delete').attr('type','button').text('Delete').on('click',function(){requestDelete(item.item_id,()=>load(currentPage),this);})));else if(item.edit_locked_reason)card.find('.discovery-body').append($('<p>').addClass('small muted').text(item.edit_locked_reason));box.append(card);});if(!data.items.length)box.append(U.empty(tab==='closed'?'No closed reports':'No active reports',tab==='closed'?'Your reports that were returned or never retrieved appear here.':'Your own reports appear here.',app.base+'report.html','Report an item'));$('#activity-count').text(U.plural(data.total,(tab==='closed'?'closed':'active')+' report'));U.pager(data,next=>load(next),'#activity-count');}
+          if(item.can_edit)card.append($('<div>').addClass('own-report-actions').append(U.navAction('Edit report',app.base+'report.html?edit='+item.item_id),$('<button>').addClass('text-button danger-text btn-report-delete record-delete').attr('type','button').text('Delete').on('click',function(){requestDelete(item.item_id,()=>load(currentPage,true),this);})));else if(item.edit_locked_reason)card.find('.discovery-body').append($('<p>').addClass('small muted').text(item.edit_locked_reason));box.append(card);});
+        if(!data.items.length){
+          if(tab==='reports'&&reportType){const kind=reportType==='LOST'?'Lost':'Found';box.append(U.empty('No active '+kind+' reports','You have no active '+kind+' reports right now.',app.base+'report.html?type='+reportType.toLowerCase(),'Report a '+kind+' item').append($('<button>').addClass('btn btn-outline').attr('type','button').text('Show all active reports').on('click',()=>{reportType='';load(1);})));}
+          else box.append(U.empty(tab==='closed'?'No closed reports':'No active reports',tab==='closed'?'Your reports that were returned or never retrieved appear here.':'Your own reports appear here.',app.base+'report.html','Report an item'));
+        }
+        const reportLabel=tab==='closed'?'closed report':reportType==='LOST'?'active lost report':reportType==='FOUND'?'active found report':'active report';
+        $('#activity-count').text(U.plural(data.total,reportLabel));U.pager(data,next=>load(next),'#activity-count');}
       results.empty().append(box.children()).toggleClass('activity-claims',tab==='claims').removeAttr('aria-busy');
-      history.replaceState(null,'',app.base+'my-reports.html?tab='+tab+(currentPage>1?'&page='+currentPage:'')+(claimTarget?'&claim='+encodeURIComponent(claimTarget):''));
+      const urlQ=query({tab,type:tab==='reports'?reportType:'',filter:tab==='claims'&&claimsFilter!=='all'?claimsFilter:'',page:currentPage>1?currentPage:'',claim:claimTarget||''});
+      history.replaceState(null,'',app.base+'my-reports.html?'+urlQ);
       if(claimTarget){const target=results.find('[data-claim-id]').filter(function(){return $(this).attr('data-claim-id')===claimTarget;});target.addClass('selected-claim').attr('tabindex','-1');focusTarget=target[0];}
+      renderTabCounts();
+      await syncMissingCounts(refreshSummary);
       loading(false);document.body.dataset.ready='true';if(focusTarget)U.focusRecord(focusTarget);}catch(e){results.removeAttr('aria-busy');failed(e);}}
     // my-reports.html?claim=<id> without a tab is that claim's own page (the view renders its shell on the server).
     if(params.get('claim')!==null&&!params.has('tab')){await claimDetail(params.get('claim'));return;}
-    $('[data-activity]').on('click',function(){tab=$(this).attr('data-activity');highlight=null;load(1);});bindRetry(load);U.trackReturn('my-reports','Back to My Activity');await load();U.restoreReturn('my-reports');
+    $('[data-activity]').on('click',function(){tab=$(this).attr('data-activity');highlight=null;load(1);});
+    $('[data-report-filter]').on('click',function(){reportType=$(this).attr('data-report-filter');load(1);});
+    $('[data-claim-filter]').on('click',function(){claimsFilter=$(this).attr('data-claim-filter');highlight=null;load(1);});
+    bindRetry(load);U.trackReturn('my-reports','Back to My Activity');await load();U.restoreReturn('my-reports');
   }
   async function notifications(){
     let currentPage=validPage(params.get('page')),restore=validId(params.get('notification'))?params.get('notification'):null,filter=params.get('filter')==='unread'?'unread':'';
