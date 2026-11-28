@@ -789,3 +789,6 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 /* Walkthrough fixes batch 3 (UX-32): live 24-hour WIB preview beneath BM pickup date/time input. */
 .bm-date-preview{display:block;margin-top:6px;color:var(--value);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .bm-date-preview[hidden]{display:none}
+/* Walkthrough fixes batch 4 (UX-04): quiet status banner inside Login card for ?return= and sign-out confirmation. */
+.login-status{margin:14px 0 0;padding:10px 14px;border:1px solid var(--info-line);border-radius:var(--radius-status);background:var(--info-bg);color:var(--info);font-size:14px;line-height:1.45;max-width:none}
+.login-status[hidden]{display:none}

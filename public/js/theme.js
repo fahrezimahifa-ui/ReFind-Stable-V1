@@ -3,12 +3,12 @@
   const root=document.documentElement,themeKey='refind-theme',motionKey='refind-motion';
   const system=matchMedia('(prefers-color-scheme: dark)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const transparency=matchMedia('(prefers-reduced-transparency: reduce)'),forced=matchMedia('(forced-colors: active)');
-  const pageEntryKey='refind-page-entry';
+  const pageEntryKey='refind-page-entry',loggedOutKey='refind-logged-out';
   const destinations=new Set(['/', '/index.html', '/browse.html', '/item.html', '/report.html',
     '/claim.html', '/my-reports.html', '/admin.html', '/history.html', '/notifications.html',
     '/profile.html', '/settings.html']);
   const entryLifetime=2000;
-  let pageEntryIntent=null;
+  let pageEntryIntent=null,logoutIntentAt=0;
 
   function pageLocation(url){return url.pathname+url.search;}
   function rememberPageEntry(href){
@@ -38,6 +38,8 @@
   consumePageEntry();
   window.addEventListener('click',event=>{
     pageEntryIntent=null;
+    if(event.target instanceof Element&&event.target.closest('[data-logout]')){logoutIntentAt=Date.now();return;}
+    logoutIntentAt=0;
     if(!event.isTrusted||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||
        event.shiftKey||event.altKey||!(event.target instanceof Element))return;
     const link=event.target.closest('a[href]');
@@ -48,10 +50,14 @@
   // A canceled native navigation has no pagehide, so it never hands over its intent.
   window.addEventListener('pagehide',()=>{
     try{
+      if(logoutIntentAt&&Date.now()-logoutIntentAt<15000){
+        sessionStorage.setItem(loggedOutKey,'1');
+      }
       if(pageEntryIntent&&pageEntryIntent.expires>=Date.now()){
         sessionStorage.setItem(pageEntryKey,JSON.stringify(pageEntryIntent));
       }
     }catch(_){}
+    logoutIntentAt=0;
     pageEntryIntent=null;
     finishPageEntry();
   });

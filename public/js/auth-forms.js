@@ -36,4 +36,23 @@
       }).observe(feedback, { attributes: true, attributeFilter: ['hidden'], childList: true });
     }
   }
+
+  // UX-04: quiet status notice on Login after explicit sign-out (session handoff from theme.js) or ?return= / ?logged_out=1.
+  if (page === 'login') {
+    const status = document.getElementById('login-status');
+    if (status) {
+      let loggedOut = false;
+      try {
+        loggedOut = sessionStorage.getItem('refind-logged-out') === '1';
+        if (loggedOut) sessionStorage.removeItem('refind-logged-out');
+      } catch (_) {}
+      if (loggedOut) {
+        status.textContent = 'You have been logged out.';
+        status.hidden = false;
+      }
+      document.getElementById('login-form')?.addEventListener('submit', () => {
+        status.hidden = true;
+      });
+    }
+  }
 })();

@@ -13,6 +13,8 @@
   <main id="main-content" tabindex="-1" class="auth-main">
     <section class="intro"><span class="eyebrow">UMN Lost &amp; Found</span><h1>Let's get you back to it.</h1><p>Sign in to report, claim or review items. Your account determines your role.</p><ol class="journey" aria-label="How ReFind works"><li>Report</li><li>Discover</li><li>Verify</li><li>Return</li></ol></section>
     <section class="auth-card" aria-labelledby="login-title"><h2 id="login-title">Welcome back</h2><p class="muted">Enter your account email and password.</p>
+      @php($loginStatus = request()->query('logged_out') === '1' ? 'You have been logged out.' : (request()->filled('return') ? 'Sign in to continue to your page.' : ''))
+      <p id="login-status" class="login-status" role="status"@if($loginStatus === '') hidden @endif>{{ $loginStatus }}</p>
       <form id="login-form" novalidate>
         <div class="field"><label for="email">Email</label><input class="form-control" id="email" name="email" type="email" autocomplete="username" maxlength="150" required><span id="email-error" class="field-error" hidden></span></div>
         <div class="field"><label for="password">Password</label><div class="password-control"><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" aria-controls="password" aria-pressed="false" aria-label="Show password" data-password-toggle="password" data-password-label="password">Show</button></div></div>
