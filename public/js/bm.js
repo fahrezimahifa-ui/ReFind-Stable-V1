@@ -142,7 +142,7 @@ $(async function () {
     // Three purposeful groups: who claims it, which item (details, every public photo, then its description), and the
     // ownership evidence side by side (the claimant's photos sit with their answer, opposite the finder's private clue).
     box.append(group('Claimant', meta([['Name',shell.identity(claim.claimant_name,claim.claimant_avatar_url)],['Email',claim.claimant_email],['Student ID',claim.claimant_student_id],['Submitted',U.date(claim.created_at,true)],...(claim.resubmitted_at ? [['Resubmitted',U.date(claim.resubmitted_at,true)]] : [])])));
-    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
+    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Reported by (Finder)',claim.item.reporter_name ? shell.identity(claim.item.reporter_name,claim.item.reporter_avatar_url) : placeholder('Not specified')],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
     box.append(group('Ownership evidence', claim.previous_request ? field('Your previous request · ' + U.date(claim.previous_request.at,true), claim.previous_request.note, 'bm-outcome') : null,
       $('<div>').addClass('bm-compare').append(block('Claimant answer',claim.ownership_answer).append(evidence(claim.ownership_photos,"Claimant's private photos")), block("Finder's private clue",claim.item.verification_clue,true))));
     if (claim.lost) box.append($('<section>').addClass('bm-audit').append(block("Lost owner's ownership details",claim.lost.verification_clue,true).append(evidence(claim.lost.ownership_photos,"Lost owner's private photos")), U.navAction('Open linked report',U.itemUrl(claim.lost.item_id))));
@@ -197,8 +197,9 @@ $(async function () {
     const returned = record.handover_status === 'COMPLETED', scheduled = record.handover_status === 'SCHEDULED';
     const notes = record.notes === 'Arrange pickup with Building Management.' ? 'Awaiting a pickup appointment.' : record.notes;
     const box = $('<article>').attr({'data-detail-handover-id':record.handover_id,'data-handover-status':record.handover_status}).append(recordHeading(record.title,$('<div>').addClass('chips').append(U.stateChip(record.handover_status,U.pickupNames[record.handover_status]),U.demoChip(record.title))),
-      // Two groups: who collects it, then the pickup itself (area, time, note).
+      // Three groups: who collects it, the item to verify at desk (Found at + public photos), then the pickup schedule/note.
       group('Verified claimant', $('<div>').addClass('bm-pickup-meta').append(meta([['Name',shell.identity(record.claimant_name,record.claimant_avatar_url)],['Email',record.claimant_email],['Student ID',record.claimant_student_id]]))),
+      record.item ? group('Item', meta([['Found at',U.locationText(record.item)]]).addClass('detail-meta-single'), evidence(record.item.photos,'Public photos',U.thumbUrl,'No public photo provided.')) : null,
       group('Pickup', meta([['Pickup area',record.pickup_location || placeholder('Not assigned')],...(returned ? [['Returned',U.date(record.completed_at,true)],['Appointment',record.scheduled_at ? U.date(record.scheduled_at,true) : 'Collected without a scheduled appointment']] : [['Schedule',record.scheduled_at ? U.date(record.scheduled_at,true) + (U.pickupPastDue(record) ? ' · time passed' : '') : placeholder('Not scheduled yet. Agree a time with the claimant.')]])]), notes ? field('Pickup note', notes, 'bm-outcome') : null));
     // Display only: a passed appointment is flagged, but its state changes only through the operations below.
     if (U.pickupPastDue(record)) box.append($('<p>').addClass('past-due-note').text('The scheduled time has passed. If the owner collected the item, confirm the return; otherwise reschedule with them.'));
@@ -235,6 +236,11 @@ $(async function () {
     try {
       const data = type === 'claims' ? (await get('staff.php',{resource:'claims',id})).claim : type === 'reports' ? (await get('staff.php',{resource:'reports',id})).report : (await get('handovers.php',{id})).handovers[0];
       if (sequence !== detailRequest || tab !== type || selected !== id) return;
+      if (type === 'handover' && data?.item_id) {
+        const itemData = await get('items.php',{id:data.item_id}).catch(() => null);
+        if (sequence !== detailRequest || tab !== type || selected !== id) return;
+        data.item = itemData?.item || null;
+      }
       current = data; $('#bm-detail-content').empty().append(type === 'claims' ? claimDetail(data) : type === 'reports' ? reportDetail(data) : handoverDetail(data));
       if(focus)document.querySelector('#bm-detail').scrollTop=0;
       $('.bm-queue-card').each(function () { const active = $(this).attr('data-record-id') === selected; $(this).toggleClass('selected',active).attr('aria-pressed',String(active)); });

@@ -418,6 +418,8 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
   .detail-meta{position:relative}
   .detail-meta::after{content:"";position:absolute;left:50%;top:4px;bottom:4px;width:1px;background:linear-gradient(transparent,var(--line) 20%,var(--line) 80%,transparent);pointer-events:none}
   .bm-claim-summary .detail-meta::after{display:block}
+  .detail-meta.detail-meta-single{grid-template-columns:minmax(0,1fr)}
+  .detail-meta.detail-meta-single::after{display:none}
 }
 @media(max-width:679px){.bm-claim-summary .detail-meta::after{display:none}}
 /* Item page: the same floating line separates the description from the details. */
