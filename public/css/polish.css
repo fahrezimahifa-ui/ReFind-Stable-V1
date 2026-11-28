@@ -808,3 +808,5 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .saved-proof-label{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
 .saved-proof-item.is-removed .saved-proof-label{color:var(--muted);text-decoration:line-through}
 .saved-proof-item .text-button{flex:none;min-height:36px;padding:4px 8px}
+/* Walkthrough fixes batch 4 (AX-04): top-of-form validation error summary spacing on Report and Claim forms. */
+.form-main form>#form-feedback{margin:0 0 var(--space-3);max-width:none}

@@ -247,23 +247,42 @@ $(async function(){
     const autosave=U.autosaveForm('#report-form',reportDraftKey,{skipRestore:!!draft,onClear:()=>guard.reset()});
     U.onSessionExpired(()=>{autosave.clear();U.saveDraft('report','#report-form');});
     const fields={title:'#r-title',description:'#r-description',category_id:'#r-category',location_id:'#r-location',date:'#r-date',clue:'#r-clue',time:'#r-time',location_detail:'#r-detail',photos:'#r-photos',ownershipPhotos:'#r-proof'};
-    function fieldError(key,message){$('[data-error="'+key+'"]').text(message).prop('hidden',false);$(fields[key]).attr('aria-invalid','true');}
+    function fieldError(key,message){$('[data-error="'+key+'"]').text(message).prop('hidden',false);$(fields[key]).attr('aria-invalid','true');U.linkError(fields[key],key);}
     function validateReport(){
       U.clearErrors();
-      if(!U.required({title:fields.title,description:fields.description,category_id:fields.category_id,location_id:fields.location_id,date:fields.date,clue:fields.clue}))return false;
-      let firstInvalidField=null;
-      const check=(ok,key,message)=>{
-        if(!ok){
-          fieldError(key,message);
-          firstInvalidField||=key;
-        }
+      const missingMessages={
+        title:'Enter an item name.',
+        category_id:'Choose a category.',
+        description:'Enter a public description.',
+        location_id:type==='FOUND'?'Choose the campus area where you found it.':'Choose the campus area where you last saw it.',
+        date:type==='FOUND'?'Choose the date found.':'Choose the date lost.',
+        clue:type==='FOUND'?'Enter a private clue for Building Management.':'Enter ownership details for Building Management.'
       };
-      // Count Unicode characters, and focus the first error in the existing field order.
-      check(Array.from($('#r-title').val().trim()).length>=3,'title','Use at least 3 characters for the item name.');
-      check($('#r-date').val()<=refs.campus_today,'date',type==='FOUND'?'Date found cannot be in the future.':'Date lost cannot be in the future.');
-      check(Array.from($('#r-clue').val().trim()).length>=8,'clue','Give at least 8 characters so Building Management can verify the owner.');
-      if(firstInvalidField)U.revealField(fields[firstInvalidField]);
-      return !firstInvalidField;
+      let firstInvalidField=null,errorCount=0,nonRequired=false;
+      const fail=(key,message,isMissing=false)=>{
+        fieldError(key,message);
+        firstInvalidField||=key;
+        errorCount++;
+        if(!isMissing)nonRequired=true;
+      };
+      // Check required and format/length rules in visual order so every invalid field links via aria-describedby and counts in #form-feedback.
+      const titleVal=$('#r-title').val().trim(),descVal=$('#r-description').val().trim(),catVal=$('#r-category').val(),locVal=$('#r-location').val(),dateVal=$('#r-date').val(),clueVal=$('#r-clue').val().trim();
+      if(!titleVal)fail('title',missingMessages.title,true);
+      else if(Array.from(titleVal).length<3)fail('title','Use at least 3 characters for the item name.');
+      if(!catVal)fail('category_id',missingMessages.category_id,true);
+      if(!descVal)fail('description',missingMessages.description,true);
+      if(!locVal)fail('location_id',missingMessages.location_id,true);
+      if(!dateVal)fail('date',missingMessages.date,true);
+      else if(dateVal>refs.campus_today)fail('date',type==='FOUND'?'Date found cannot be in the future.':'Date lost cannot be in the future.');
+      if(!clueVal)fail('clue',missingMessages.clue,true);
+      else if(Array.from(clueVal).length<8)fail('clue','Give at least 8 characters so Building Management can verify the owner.');
+      if(errorCount){
+        const summary=nonRequired?'Please fix '+U.plural(errorCount,'field')+' highlighted below.':'Please fix '+U.plural(errorCount,'required field')+' highlighted below.';
+        $('#form-feedback').removeClass('success').attr('role','alert').text(summary).prop('hidden',false);
+        U.revealField(fields[firstInvalidField]);
+        return false;
+      }
+      return true;
     }
     function buildReportForm(){
       const form=new FormData();
@@ -410,9 +429,13 @@ $(async function(){
       if(sending||upload.busy)return;
       U.clearErrors();
       const answer=$('#c-answer').val().trim();
-      if(Array.from(answer).length<8){
-        $('[data-error="answer"]').text('Provide at least 8 characters of identifying detail.').prop('hidden',false);
-        $('#c-answer').attr('aria-invalid','true').trigger('focus');
+      if(!answer||Array.from(answer).length<8){
+        const blank=!answer;
+        $('[data-error="answer"]').text(blank?'Enter ownership details to prove the item is yours.':'Provide at least 8 characters of identifying detail.').prop('hidden',false);
+        $('#c-answer').attr('aria-invalid','true');
+        U.linkError('#c-answer','answer');
+        $('#form-feedback').removeClass('success').attr('role','alert').text(blank?'Please fix 1 required field highlighted below.':'Please fix 1 field highlighted below.').prop('hidden',false);
+        U.revealField('#c-answer');
         return;
       }
       const form=new FormData();
