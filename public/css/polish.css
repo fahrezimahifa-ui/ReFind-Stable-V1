@@ -860,3 +860,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .found-no-clue{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 8px;padding:4px 0;color:var(--ink);font-size:14.5px;font-weight:500;cursor:pointer}
 .found-no-clue[hidden]{display:none}
 .found-no-clue input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--primary)}
+/* Walkthrough fixes batch 6 (UX-14): thumbnail preview inside #saved-proof-list on report edit mode. */
+.saved-proof-main{display:flex;align-items:center;gap:12px;min-width:0}
+.saved-proof-thumb{flex:none;width:52px;height:52px;border:1px solid var(--line);border-radius:8px;background:var(--media);object-fit:cover}
+.saved-proof-item.is-removed .saved-proof-thumb{opacity:.45;filter:grayscale(.6)}

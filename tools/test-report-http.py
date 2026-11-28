@@ -24,7 +24,8 @@ code,detail,_,_=a.call('/api/items.php?id='+id+'&editable=1');item=detail['item'
 public=item['photo_ids'][0];proof=item['ownership_photo_ids'][0]
 check('other Student cannot get editable data',b.call('/api/items.php?id='+id+'&editable=1')[0]==403)
 publicView=a.call('/api/items.php?id='+id)[1]['item'];check('public projection hides ownership secrets','private_clue' not in publicView and 'verification_clue' not in publicView)
-check('Student cannot read own private evidence',a.call('/api/photos.php?kind=item&id='+str(proof))[0]==403)
+code,_,headers,_=a.call('/api/photos.php?kind=item&id='+str(proof));check('creator reads own private evidence privately',code==200 and 'private' in headers['Cache-Control'])
+check('other Student cannot read foreign private evidence',b.call('/api/photos.php?kind=item&id='+str(proof))[0]==403)
 code,_,headers,_=bm.call('/api/photos.php?kind=item&id='+str(proof));check('BM reads evidence privately',code==200 and 'private' in headers['Cache-Control'])
 check('public report photo available to other Student',b.call('/api/photos.php?kind=item&id='+str(public))[0]==200)
 check('other Student cannot update',b.call('/api/items.php',payload|{'action':'update','id':id})[0]==403)

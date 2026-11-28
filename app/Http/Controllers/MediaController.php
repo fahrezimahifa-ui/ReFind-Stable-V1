@@ -24,8 +24,8 @@ final class MediaController
         }
         if ($r->query('kind') === 'item') {
             $u = $auth->require();
-            $photo = DB::selectOne('SELECT file_path,photo_kind FROM item_photos WHERE photo_id=?', [$id]);
-            if ($photo && $photo->photo_kind === 'OWNERSHIP' && ! $policy->privateEvidence($u)) {
+            $photo = DB::selectOne('SELECT p.file_path,p.photo_kind,i.reporter_user_id FROM item_photos p JOIN items i ON i.item_id=p.item_id WHERE p.photo_id=?', [$id]);
+            if ($photo && $photo->photo_kind === 'OWNERSHIP' && ! $policy->itemPrivatePhoto($u, (int) $photo->reporter_user_id)) {
                 throw new ContractError('This action is not available to your role.', 403, 'forbidden');
             }$collection = ($photo->photo_kind ?? '') === 'OWNERSHIP' ? 'evidence' : 'items';
         } elseif ($r->query('kind') === 'claim') {
@@ -45,7 +45,7 @@ final class MediaController
         if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
             throw new ContractError('Photo not found.', 404, 'not_found');
         }
-        if ($width && ($thumb = $this->thumbnail($path, $photo->file_path, $width))) {
+        if ($width && ($photo->photo_kind ?? '') !== 'OWNERSHIP' && ($thumb = $this->thumbnail($path, $photo->file_path, $width))) {
             $path = $thumb;
             $mime = 'image/jpeg';
         }

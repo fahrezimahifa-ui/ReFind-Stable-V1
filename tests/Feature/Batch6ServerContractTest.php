@@ -95,4 +95,48 @@ final class Batch6ServerContractTest extends TestCase
             $this->assertError($this->send('/api/items.php', ['type' => 'FOUND'] + $common), 422, 'validation_error', 'Date found cannot be in the future.', 'date');
         });
     }
+
+    public function test_ux14_report_creator_authorized_for_own_item_private_photos(): void
+    {
+        $this->withSnapshot(function () {
+            $today = app(ItemReadRepository::class)->campusToday();
+            $this->asUser($this->studentA);
+            $created = $this->send('/api/items.php', [
+                'action' => 'create',
+                'type' => 'LOST',
+                'title' => 'UX14 Creator Private Photo Item',
+                'description' => 'Wallet with receipt photo.',
+                'category_id' => '3',
+                'location_id' => '35',
+                'date' => $today,
+                'time' => '',
+                'clue' => 'Student card slot has small ink dot.',
+            ], ['ownershipPhotos' => [$this->png(600, 400)]])->assertCreated();
+            $itemId = (string) $created->json('id');
+            $proofId = (string) $this->getJson('/api/items.php?id='.$itemId.'&editable=1')
+                ->assertOk()->json('item.ownership_photo_ids.0');
+            $thumbsBefore = glob(\App\Support\Workspace::media().'/thumbs/*') ?: [];
+
+            $own = $this->get('/api/photos.php?kind=item&id='.$proofId)->assertOk();
+            $this->assertStringContainsString('private', (string) $own->headers->get('Cache-Control'));
+            $this->assertStringContainsString('no-cache', (string) $own->headers->get('Cache-Control'));
+            $this->get('/api/photos.php?kind=item&id='.$proofId.'&w=480')->assertOk();
+            $this->assertSame($thumbsBefore, glob(\App\Support\Workspace::media().'/thumbs/*') ?: [], 'OWNERSHIP photos never cache public thumbnails');
+
+            $this->asUser($this->bm);
+            $this->get('/api/photos.php?kind=item&id='.$proofId)->assertOk();
+
+            $this->asUser($this->studentB);
+            $this->get('/api/photos.php?kind=item&id='.$proofId)->assertForbidden();
+
+            $found = $this->item($this->studentA, 'FOUND', 'OPEN', 3, 35, 'UX14 Claim Target');
+            $this->asUser($this->studentB);
+            $claimId = (string) $this->submit(['itemId' => (string) $found, 'answer' => 'Secret serial inside lining.'], [$this->png()])->assertCreated()->json('id');
+            $claimProofId = (string) $this->rows('SELECT claim_photo_id FROM claim_photos WHERE claim_id=?', [$claimId])[0]['claim_photo_id'];
+            $this->get('/api/photos.php?kind=claim&id='.$claimProofId)->assertForbidden();
+
+            $this->app['auth']->guard('web')->logout();
+            $this->withSession([])->get('/api/photos.php?kind=item&id='.$proofId)->assertUnauthorized();
+        });
+    }
 }

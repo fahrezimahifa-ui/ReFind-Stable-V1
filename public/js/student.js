@@ -294,7 +294,9 @@ $(async function(){
         savedProof.forEach((photoId,index)=>{
           const kept=keepProof.includes(photoId);
           const item=$('<li>').addClass('saved-proof-item').toggleClass('is-removed',!kept);
+          const thumb=$('<img>').addClass('saved-proof-thumb').attr({src:app.base+'api/photos.php?kind=item&id='+encodeURIComponent(photoId),alt:'Saved private photo '+(index+1),width:52,height:52,loading:'lazy'});
           const label=$('<span>').addClass('saved-proof-label').text('Saved private photo '+(index+1)+(kept?'':' · will be removed'));
+          const main=$('<span>').addClass('saved-proof-main').append(thumb,label);
           const action=$('<button>').attr({type:'button','aria-label':(kept?'Remove':'Keep')+' saved private photo '+(index+1)}).addClass(kept?'text-button danger-text':'text-button').text(kept?'Remove':'Keep').on('click',()=>{
             if(kept){keepProof=keepProof.filter(id=>id!==photoId);}
             else{
@@ -303,7 +305,7 @@ $(async function(){
             }
             renderSavedProof();
           });
-          list.append(item.append(label,action));
+          list.append(item.append(main,action));
         });
         list.prop('hidden',false);
       }
