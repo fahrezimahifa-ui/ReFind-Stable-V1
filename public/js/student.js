@@ -141,8 +141,8 @@ $(async function(){
           return item.matches.length?{text:readOnly?'Compare the related reports.':'Compare the related reports. If one is yours, open it and choose “I think this is mine”.',href:'#match-section',label:'Compare matches'}:{text:'A possible match was suggested. Open the related report to compare the details.'};
         }
         return own?{text:'Similar Lost reports exist. Building Management verifies any claim before the item is returned.'}:invite?{text:invite}:null;
-      case 'VERIFICATION':return claim==='NEED_MORE_INFO'?{text:readOnly?'Building Management asked for more details.':'Building Management asked for more details. Choose “Update my claim” to reply.'}:claim==='PENDING'?{text:'Your claim is being reviewed. You will get a notification with the decision.'}:{text:'Building Management is reviewing a claim. Ownership has not been decided yet.'};
-      case 'HANDOVER':return claim==='APPROVED'?{text:'Your claim was approved. Building Management arranges the pickup time and place with you; see “Follow my claim”.'}:{text:'Ownership is verified. Building Management arranges pickup with the verified owner.'};
+      case 'VERIFICATION':return claim==='NEED_MORE_INFO'?{text:readOnly?'Building Management asked for more details.':'Building Management asked for more details. Choose “Update my claim” to reply.'}:claim==='PENDING'?{text:'Your claim is being reviewed. You will get a notification with the decision.'}:(!own&&app.state.user?.role==='STUDENT'&&!claim&&!lost)?null:{text:'Building Management is reviewing a claim. Ownership has not been decided yet.'};
+      case 'HANDOVER':return claim==='APPROVED'?{text:'Your claim was approved. Building Management arranges the pickup time and place with you; see “Follow my claim”.'}:(!own&&app.state.user?.role==='STUDENT'&&!lost)?null:{text:'Ownership is verified. Building Management arranges pickup with the verified owner.'};
       case 'RESOLVED':return {text:'This report is closed as returned.'};
       case 'UNCLAIMED_CLOSED':return {text:'Building Management archived this report as never retrieved.'};
       default:return null;
@@ -190,9 +190,15 @@ $(async function(){
       // The notice is built from parts so a linked pair never hides the claimant's own claim status.
       if(item.own_claim){const own=item.own_claim;notice.append($('<p>').append($('<span>').addClass('note-label').text('Your claim:'),' '+U.claimNames[own.claim_status]+(own.review_note?' · '+own.review_note:''))).prop('hidden',false);if(own.claim_status==='REJECTED')note('A rejected claim is final for this item.');if(own.claim_status==='APPROVED'&&!handoversUnavailable)note('Your pickup details are in My Activity.');actions.append($('<a>').addClass('btn btn-outline').attr('href',U.claimDetailUrl(own.claim_id)).text('Follow my claim'));}
       // A Found report does not prove where the item is now; only the verified owner receives pickup details.
-      if(item.item_type==='FOUND'&&app.state.user?.role==='STUDENT'&&['OPEN','UNDER_REVIEW','POTENTIAL_MATCH','VERIFICATION'].includes(item.status_code)){
-        if(isReporter){note('If you still have this item, contact Building Management to ask how to hand it in. They verify any claim before it is returned.');notice.append(U.deskCard(refs.pickup_desk));}
-        else note('Found items are returned only after Building Management verifies an ownership claim. The pickup time and place are shared with the verified owner.');
+      if(item.item_type==='FOUND'&&app.state.user?.role==='STUDENT'){
+        if(isReporter&&['OPEN','UNDER_REVIEW','POTENTIAL_MATCH','VERIFICATION'].includes(item.status_code)){
+          note('If you still have this item, contact Building Management to ask how to hand it in. They verify any claim before it is returned.');
+          notice.append(U.deskCard(refs.pickup_desk));
+        }else if(!isReporter){
+          if(item.status_code==='VERIFICATION'&&!item.own_claim)note(claimsReadOnly?'Another claim is under review. Ownership has not been decided yet.':'Another claim is under review — you can still submit yours.');
+          else if(item.status_code==='HANDOVER'&&item.own_claim?.claim_status!=='APPROVED')note('Ownership verified for another student — no longer claimable.');
+          else if(['OPEN','UNDER_REVIEW','POTENTIAL_MATCH'].includes(item.status_code))note('Found items are returned only after Building Management verifies an ownership claim. The pickup time and place are shared with the verified owner.');
+        }
       }
       if(item.can_edit)actions.append($('<a>').addClass('btn btn-outline').attr('href',app.base+'report.html?edit='+id).text('Edit report'),$('<button>').addClass('btn btn-danger-outline btn-report-delete').attr({type:'button',id:'delete-report'}).text('Delete report').on('click',function(){requestDelete(id,load,this);}));
       else if(item.edit_locked_reason){
