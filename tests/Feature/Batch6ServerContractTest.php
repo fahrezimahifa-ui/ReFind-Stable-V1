@@ -74,4 +74,25 @@ final class Batch6ServerContractTest extends TestCase
             $this->assertCount(1, $staffReport->json('report.ownership_photos'));
         });
     }
+
+    public function test_ux12_future_date_validation_copy_matches_report_type(): void
+    {
+        $this->withSnapshot(function () {
+            $tomorrow = (new \DateTimeImmutable(app(ItemReadRepository::class)->campusToday(), new \DateTimeZone('Asia/Jakarta')))
+                ->modify('+1 day')->format('Y-m-d');
+            $this->asUser($this->studentA);
+            $common = [
+                'action' => 'create',
+                'title' => 'UX12 Future Date Item',
+                'description' => 'Synthetic date test.',
+                'category_id' => '1',
+                'location_id' => '38',
+                'date' => $tomorrow,
+                'time' => '',
+                'clue' => 'Synthetic secret ownership clue',
+            ];
+            $this->assertError($this->send('/api/items.php', ['type' => 'LOST'] + $common), 422, 'validation_error', 'Date lost cannot be in the future.', 'date');
+            $this->assertError($this->send('/api/items.php', ['type' => 'FOUND'] + $common), 422, 'validation_error', 'Date found cannot be in the future.', 'date');
+        });
+    }
 }

@@ -53,7 +53,7 @@ final class ReportService
             $this->field('date', 'Enter a valid event date.');
         }
         if ($date > $this->repo->campusToday()) {
-            $this->field('date', 'The event date cannot be in the future.');
+            $this->field('date', $type === 'FOUND' ? 'Date found cannot be in the future.' : 'Date lost cannot be in the future.');
         }
         $time = Contract::text($data, 'time', 5, false);
         if ($time !== '' && ! preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/D', $time)) {
