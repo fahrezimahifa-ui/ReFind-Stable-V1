@@ -55,4 +55,60 @@
       });
     }
   }
+
+  // UX-05: plain-English validation messages on Register (and confirm-password on Settings) without editing pinned native scripts.
+  if (page === 'register') {
+    const form = document.getElementById('register-form');
+    const nameInput = document.getElementById('full-name');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const confirmInput = document.getElementById('confirm-password');
+    const nameError = document.getElementById('name-error');
+    const emailError = document.getElementById('email-error');
+    const passwordError = document.getElementById('password-error');
+    const confirmError = document.getElementById('confirm-password-error');
+    let submittedPasswordBlank = false;
+    let submittedConfirmBlank = false;
+    form?.addEventListener('submit', () => {
+      submittedPasswordBlank = !passwordInput?.value;
+      submittedConfirmBlank = !confirmInput?.value;
+    }, true);
+    const rewrite = (el, next) => {
+      if (el && !el.hidden && next && el.textContent !== next) el.textContent = next;
+    };
+    const syncRegisterErrors = () => {
+      if (nameError && !nameError.hidden && /without control characters/i.test(nameError.textContent || '')) {
+        const val = (nameInput?.value || '').trim();
+        rewrite(nameError, !val ? 'Enter your full name.' : /[\u0000-\u001f\u007f]/u.test(val) ? 'Remove special formatting characters from your name.' : 'Use at most 120 characters for your full name.');
+      }
+      if (emailError && !emailError.hidden && emailError.textContent === 'Enter a valid email address of at most 150 characters.' && !(emailInput?.value || '').trim()) {
+        rewrite(emailError, 'Enter your email address.');
+      }
+      if (passwordError && !passwordError.hidden && passwordError.textContent === 'Use at least 10 characters.' && (!passwordInput?.value && submittedPasswordBlank)) {
+        rewrite(passwordError, 'Enter a password of at least 10 characters.');
+      }
+      if (confirmError && !confirmError.hidden && confirmError.textContent === 'The password confirmation does not match.') {
+        rewrite(confirmError, (!confirmInput?.value && submittedConfirmBlank) ? 'Confirm your password.' : 'Passwords do not match.');
+      }
+    };
+    [nameError, emailError, passwordError, confirmError].filter(Boolean).forEach(el => {
+      new MutationObserver(syncRegisterErrors).observe(el, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+    });
+  }
+
+  if (page === 'settings') {
+    const confirmInput = document.getElementById('confirm-password');
+    const confirmError = document.getElementById('confirm-password-error');
+    let submittedConfirmBlank = false;
+    document.getElementById('password-form')?.addEventListener('submit', () => {
+      submittedConfirmBlank = !confirmInput?.value;
+    }, true);
+    if (confirmError) {
+      new MutationObserver(() => {
+        if (confirmError.hidden || confirmError.textContent !== 'The password confirmation does not match.') return;
+        const next = (!confirmInput?.value && submittedConfirmBlank) ? 'Confirm your password.' : 'Passwords do not match.';
+        if (confirmError.textContent !== next) confirmError.textContent = next;
+      }).observe(confirmError, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+    }
+  }
 })();

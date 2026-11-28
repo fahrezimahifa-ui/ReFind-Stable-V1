@@ -26,6 +26,6 @@
       <p class="setup-note">Already have an account? <a href="{{ $BASE_PATH }}login.html">Log in</a></p>
     </section>
   </main>
-  <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/registration-ui.js"></script>
+  <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/registration-ui.js"></script><script src="js/auth-forms.js"></script>
 </body>
 </html>

@@ -59,4 +59,15 @@
   input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();$id('profile-reset').click();}});
   // account-ui.js reports a saved name as a success message; then the editor folds away and shows the new name.
   new MutationObserver(()=>{if(!feedback.hidden&&feedback.classList.contains('success'))closeEditor(false);}).observe(feedback,{attributes:true,attributeFilter:['hidden','class']});
+
+  // UX-05: replace developer jargon ("without control characters") from pinned account-ui.js with plain-English wording.
+  const nameError=$id('name-error');
+  if(nameError){
+    new MutationObserver(()=>{
+      if(nameError.hidden||!/without control characters/i.test(nameError.textContent||''))return;
+      const val=input.value.trim();
+      const next=!val?'Enter your display name.':/[\u0000-\u001f\u007f]/u.test(val)?'Remove special formatting characters from your name.':'Use at most 120 characters for your display name.';
+      if(nameError.textContent!==next)nameError.textContent=next;
+    }).observe(nameError,{attributes:true,attributeFilter:['hidden'],childList:true,characterData:true,subtree:true});
+  }
 })();
