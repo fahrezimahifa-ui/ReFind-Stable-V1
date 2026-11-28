@@ -833,7 +833,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .advanced-filters .filter-clear:disabled{opacity:.55;cursor:default}
 /* Walkthrough fixes batch 5 (UX-09): balanced button rows inside empty and zero-result cards. */
 .empty-state-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-top:14px}
-.empty-state-actions .btn{margin-top:0}
+.empty-state-actions .btn,.empty-state-actions .btn+.btn{margin:0}
 @media(max-width:479px){.empty-state-actions .btn{width:100%}}
 /* Walkthrough fixes batch 5 (UX-15): inline Follow my claim / Answer question CTA inside #item-notice. */
 #item-notice p:last-child{margin-bottom:0}
