@@ -632,6 +632,10 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .photo-search-camera:hover{background:var(--primary-soft)}
 .photo-search-camera .ui-icon{width:22px;height:22px}
 .photo-search-camera:focus-visible{outline-width:2px;outline-offset:1px}
+.photo-search-camera.is-capped{opacity:.55;color:var(--muted)}
+.photo-search-error{flex-basis:100%;max-width:none;margin:8px 0 0}
+.photo-search-error[hidden]{display:none}
+.bm-filters .photo-search-error{margin-top:0}
 .photo-search-chip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--glass-control)}
 .photo-search-chip[hidden]{display:none}
 .photo-search-thumbs{display:flex;gap:6px}

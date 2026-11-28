@@ -8,14 +8,14 @@ window.PhotoSearch=class{
     Object.assign(this,{endpoint,fields,onStart,onResults,onError,onClear});
     // toggle: {label, options:[[value,text],...], value}: a small switch in the pill; changing it searches again.
     this.toggle=toggle;this.toggleValue=toggle?toggle.value:null;
-    this.files=[];this.sequence=0;this.busy=false;
+    this.files=[];this.sequence=0;this.busy=false;this.sayTimer=0;
     const camera='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8c.3-.4.7-.7 1.2-.7h3c.5 0 .9.3 1.2.7L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.25" stroke="currentColor" stroke-width="1.75"/></svg>';
     this.field=$(field).addClass('photo-search-field');
     this.button=$('<button>').attr({type:'button','aria-label':'Search by photo',title:'Search by photo'}).addClass('photo-search-camera').html(camera).appendTo(this.field);
     this.input=$('<input>').attr({type:'file',accept:'image/jpeg,image/png,image/webp','aria-hidden':'true',tabindex:'-1'}).addClass('visually-hidden photo-search-input').appendTo('body');
     this.chip=$('<div>').addClass('photo-search-chip').attr({role:'group','aria-label':'Photo search'}).prop('hidden',true);
     if(container)this.chip.appendTo(container);else this.chip.insertAfter(after);
-    this.status=$('<p>').addClass('visually-hidden').attr({role:'status','aria-live':'polite'}).appendTo(this.chip);
+    this.status=$('<p>').addClass('upload-status error photo-search-error').attr('role','alert').prop('hidden',true).insertAfter(this.chip);
     this.dialog=$(`<dialog class="avatar-dialog avatar-stage photo-crop" aria-labelledby="photo-crop-title">
       <div class="avatar-stage-bar"><button class="avatar-stage-icon" type="button" data-crop-close aria-label="Cancel photo search"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button><h2 id="photo-crop-title">Crop to the item</h2></div>
       <div class="avatar-stage-area photo-crop-area"><div class="photo-crop-frame"><img class="photo-crop-image" alt="Photo to search with"><div class="photo-crop-box" tabindex="0" role="slider" aria-label="Crop area. Drag or use the arrow keys to move it; hold Shift with the arrow keys to resize." aria-valuetext="Whole photo"><span data-handle="nw"></span><span data-handle="ne"></span><span data-handle="sw"></span><span data-handle="se"></span></div></div></div>
@@ -28,10 +28,11 @@ window.PhotoSearch=class{
   }
   active(){return this.files.length>0;}
   // Shown only where photo search applies (e.g. BM's Reports tab); hiding it ends photo mode without callbacks.
-  setAvailable(on){this.button.prop('hidden',!on);if(!on&&this.files.length)this.reset();}
-  reset(){this.sequence++;this.busy=false;this.files.forEach(f=>URL.revokeObjectURL(f.url));this.files=[];this.render();}
-  pick(){if(this.busy)return;if(this.files.length>=3){this.say('You can search with up to 3 photos. Remove one to add another.');return;}this.input.trigger('click');}
-  say(text){this.status.text('');setTimeout(()=>this.status.text(text),30);}
+  setAvailable(on){this.button.prop('hidden',!on);if(!on){this.clearError();if(this.files.length)this.reset();}}
+  reset(){this.sequence++;this.busy=false;this.clearError();this.files.forEach(f=>URL.revokeObjectURL(f.url));this.files=[];this.render();}
+  pick(){if(this.busy)return;if(this.files.length>=3){this.say('Maximum 3 photos — remove one to add another.');return;}this.input.trigger('click');}
+  clearError(){clearTimeout(this.sayTimer);this.status.text('').prop('hidden',true);}
+  say(text){clearTimeout(this.sayTimer);const shown=!this.status.prop('hidden');this.status.prop('hidden',false);if(shown){this.status.text('');this.sayTimer=setTimeout(()=>this.status.text(text),30);}else this.status.text(text);}
   // Crop screen ----------------------------------------------------------------------------------------------------
   async crop(file){
     const d=this.dialog,err=d.find('.photo-crop-error').prop('hidden',true);
@@ -39,6 +40,7 @@ window.PhotoSearch=class{
     let bitmap;
     try{bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});}catch{this.say('That photo could not be opened. Try another one.');return;}
     if(bitmap.width*bitmap.height>64000000){bitmap.close();this.say('That photo is too large. Try a smaller one.');return;}
+    this.clearError();
     this.bitmap?.close?.();this.bitmap=bitmap;this.setBox({x:0,y:0,w:1,h:1});
     const url=URL.createObjectURL(file);d.find('.photo-crop-image').one('load',()=>URL.revokeObjectURL(url)).attr('src',url);
     err.text('');d[0].showModal();d.find('[data-crop-search]').trigger('focus');
@@ -64,7 +66,7 @@ window.PhotoSearch=class{
   }
   async confirm(){
     const d=this.dialog,go=d.find('[data-crop-search],[data-crop-whole]').prop('disabled',true);
-    try{const blob=await this.prepare();d[0].close();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();}
+    try{const blob=await this.prepare();d[0].close();this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();}
     catch(e){d.find('.photo-crop-error').text(e.message||'That photo could not be prepared. Try another one.').prop('hidden',false);}
     finally{go.prop('disabled',false);}
   }
@@ -79,21 +81,24 @@ window.PhotoSearch=class{
   }
   // Chip and search ------------------------------------------------------------------------------------------------
   render(){
-    const c=this.chip.prop('hidden',!this.files.length);c.children(':not([role=status])').remove();
+    const capped=this.files.length>=3;
+    this.button.attr({'aria-disabled':capped?'true':null,title:capped?'Maximum 3 photos — remove one to add another':'Search by photo'}).toggleClass('is-capped',capped);
+    const c=this.chip.prop('hidden',!this.files.length).empty();
     if(!this.files.length)return;
     const thumbs=$('<span>').addClass('photo-search-thumbs');
     this.files.forEach((f,i)=>thumbs.append($('<span>').addClass('photo-search-thumb').append($('<img>').attr({src:f.url,alt:''}),$('<button>').attr({type:'button','aria-label':'Remove photo '+(i+1)}).addClass('photo-search-remove').text('×').on('click',()=>this.remove(i)))));
     const label=$('<span>').addClass('photo-search-label').text(this.busy?'Searching by photo…':'Searching by photo · '+this.files.length+' photo'+(this.files.length===1?'':'s'));
     const top=$('<span>').addClass('photo-search-top').append(thumbs,label);
     if(this.toggle){const group=$('<span>').addClass('photo-search-toggle').attr({role:'group','aria-label':this.toggle.label});this.toggle.options.forEach(([value,text])=>group.append($('<button>').attr({type:'button','aria-pressed':String(value===this.toggleValue)}).toggleClass('active',value===this.toggleValue).text(text).on('click',()=>{if(this.busy||value===this.toggleValue)return;this.toggleValue=value;this.render();this.search();})));top.append(group);}
-    const add=$('<button>').attr('type','button').addClass('text-button photo-search-add').text('+ Add').prop('hidden',this.files.length>=3).on('click',()=>this.pick());
+    const add=$('<button>').attr('type','button').addClass('text-button photo-search-add').text('+ Add').prop('hidden',capped).on('click',()=>this.pick());
     const clear=$('<button>').attr('type','button').addClass('text-button photo-search-clear').text('× Clear').on('click',()=>this.clear());
     c.prepend(top,$('<span>').addClass('photo-search-actions').append(add,clear));
   }
-  remove(index){if(this.busy)return;URL.revokeObjectURL(this.files[index].url);this.files.splice(index,1);if(!this.files.length){this.clear();return;}this.render();this.search();}
-  clear(restore=true){this.sequence++;this.busy=false;this.files.forEach(f=>URL.revokeObjectURL(f.url));this.files=[];this.render();this.onClear(restore);}
+  remove(index){if(this.busy)return;this.clearError();URL.revokeObjectURL(this.files[index].url);this.files.splice(index,1);if(!this.files.length){this.clear();return;}this.render();this.search();}
+  clear(restore=true){this.sequence++;this.busy=false;this.clearError();this.files.forEach(f=>URL.revokeObjectURL(f.url));this.files=[];this.render();this.onClear(restore);}
   async search(){
     if(!this.files.length)return;
+    this.clearError();
     const seq=++this.sequence,body=new FormData();
     this.files.forEach((f,i)=>body.append('photo[]',f.blob,'photo-'+(i+1)+'.jpg'));
     for(const [k,v] of Object.entries(this.fields()))if(v)body.append(k,v);
