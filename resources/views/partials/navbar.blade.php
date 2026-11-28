@@ -3,6 +3,7 @@
 <header class="topbar app-header">
   <nav class="app-nav" aria-label="Main navigation">
     <a class="brand" id="nav-brand" href="{{ $BASE_PATH }}index.html" aria-label="ReFind home"><picture class="brand-light"><source srcset="{{ $BASE_PATH }}assets/refind-logo-horizontal.svg" type="image/svg+xml"><img src="{{ $BASE_PATH }}assets/refind-logo-horizontal.png" width="344" height="108" alt="ReFind"></picture><picture class="brand-dark"><source srcset="{{ $BASE_PATH }}assets/refind-logo-horizontal-dark.svg" type="image/svg+xml"><img src="{{ $BASE_PATH }}assets/refind-logo-horizontal-dark.png" width="344" height="108" alt="ReFind"></picture></a>
+    @if (empty($hideNav))
     <button class="menu-toggle" id="nav-toggle" type="button" aria-controls="nav-content" aria-expanded="false" aria-label="Open navigation"><span>Menu</span><span class="unread-badge menu-unread" id="menu-unread" aria-hidden="true" hidden></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
     <div class="nav-content" id="nav-content" hidden>
       <div class="primary-links"><a class="nav-link" id="nav-home" href="{{ $BASE_PATH }}index.html" data-auth-nav hidden>Home</a><a class="nav-link" data-main-nav="browse" href="{{ $BASE_PATH }}browse.html" data-auth-nav hidden>Explore</a><a class="nav-link" data-main-nav="report" href="{{ $BASE_PATH }}report.html" data-student-nav hidden>Report</a><a class="nav-link" data-main-nav="my-reports" href="{{ $BASE_PATH }}my-reports.html" data-student-nav hidden>My Activity</a><a class="nav-link" data-main-nav="history" href="{{ $BASE_PATH }}history.html" data-auth-nav hidden>History</a><a class="nav-link nav-link-notifications" data-main-nav="notifications" href="{{ $BASE_PATH }}notifications.html" data-auth-nav hidden>Notifications<span class="unread-badge" id="nav-unread" hidden></span></a></div>
@@ -19,6 +20,9 @@
         </div>
       </div>
     </div>
+    @else
+    <div id="account-menu" hidden></div>
+    @endif
     <button class="appearance-toggle" id="appearance-toggle" type="button" aria-label="Appearance" title="Appearance" aria-haspopup="dialog" aria-controls="appearance-panel" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.75"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button><span class="visually-hidden" id="theme-status" role="status"></span>
   </nav>
 </header>

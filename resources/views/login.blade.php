@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="vendor/bootstrap.min.css"><link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="css/auth.css"><link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="{{ $BASE_PATH }}css/polish.css"></head>
 <body data-page="login">
-  @include('partials.navbar')
+  @include('partials.navbar', ['hideNav' => true])
   <main id="main-content" tabindex="-1" class="auth-main">
     <section class="intro"><span class="eyebrow">UMN Lost &amp; Found</span><h1>Let's get you back to it.</h1><p>Sign in to report, claim or review items. Your account determines your role.</p><ol class="journey" aria-label="How ReFind works"><li>Report</li><li>Discover</li><li>Verify</li><li>Return</li></ol></section>
     <section class="auth-card" aria-labelledby="login-title"><h2 id="login-title">Welcome back</h2><p class="muted">Enter your account email and password.</p>
