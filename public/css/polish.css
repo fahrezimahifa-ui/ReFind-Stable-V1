@@ -659,9 +659,9 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .photo-crop-box [data-handle]::after{content:"";position:absolute;inset:-10px}
 .photo-crop-foot{display:grid;gap:6px;padding:12px 16px 16px}
 .photo-crop-foot p{margin:0}
-.photo-crop-tip{color:#c4cde0;font-size:14px}
-.photo-crop-note{color:#97a3bb;font-size:13px}
-.photo-crop-error{color:#ffb4b4;font-size:14px}
+.photo-crop .photo-crop-tip{color:#e5ecf8;font-size:14px}
+.photo-crop .photo-crop-note{color:rgb(235 241 255 / .88);font-size:13px}
+.photo-crop .photo-crop-error{color:#ffb4b4;font-size:14px}
 .photo-crop-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:6px}
 .photo-search-report-hint[hidden]{display:none}
 @media(forced-colors:active){.photo-crop-box,.photo-crop-box [data-handle]{forced-color-adjust:none;border-color:Highlight;outline-color:Highlight}}
