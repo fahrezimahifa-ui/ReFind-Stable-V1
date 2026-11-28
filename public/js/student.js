@@ -95,14 +95,16 @@ $(async function(){
   }
   // Report journey: five steps derived from the status contract, plus a newest-first history log.
   // Each step carries one short line saying what it means (the status labels themselves never change).
-  const journeySteps=[{label:'Reported',help:'Saved and visible to students',codes:['OPEN','UNDER_REVIEW']},{label:'Possible match',help:'A similar report was found',codes:['POTENTIAL_MATCH']},{label:'Claim review',help:'Building Management checks a claim',codes:['VERIFICATION']},{label:'Ready for pickup',help:'Owner verified; pickup being arranged',codes:['HANDOVER']},{label:'Returned',help:'Back with its owner',codes:['RESOLVED','UNCLAIMED_CLOSED']}];
+  const journeySteps=[{label:'Reported',help:'Saved and visible to students',codes:['OPEN']},{label:'Possible match',help:'A similar report was found',codes:['POTENTIAL_MATCH']},{label:'Claim review',help:'Building Management checks a claim',codes:['VERIFICATION']},{label:'Ready for pickup',help:'Owner verified; pickup being arranged',codes:['HANDOVER']},{label:'Returned',help:'Back with its owner',codes:['RESOLVED','UNCLAIMED_CLOSED']}];
   const actorNames={you:'You',building_management:'Building Management',reporter:'Reporter',student:'A student',system:'ReFind'};
-  const stepOf=code=>Math.max(0,journeySteps.findIndex(step=>step.codes.includes(code)));
+  const stepOf=code=>journeySteps.findIndex(step=>step.codes.includes(code));
   function relativeTime(value){const seconds=(new Date(value)-Date.now())/1000,format=new Intl.RelativeTimeFormat('en',{numeric:'auto'});if(Math.abs(seconds)<45)return 'Just now';for(const [limit,unit,size] of [[3600,'minute',60],[86400,'hour',3600],[604800,'day',86400],[2629800,'week',604800],[31557600,'month',2629800]])if(Math.abs(seconds)<limit)return format.format(Math.round(seconds/size),unit).replace(/^./,c=>c.toUpperCase());return format.format(Math.round(seconds/31557600),'year').replace(/^./,c=>c.toUpperCase());}
   function renderJourney(item,linkedClaim=null,ownSuggestedFound=null){
-    const current=stepOf(item.status_code),closed=item.status_code==='UNCLAIMED_CLOSED',visited=new Set([0,...item.history.map(event=>stepOf(event.status_code))]);
+    const underReview=item.status_code==='UNDER_REVIEW';
+    const stepsData=underReview?journeySteps.map((step,index)=>index===1?{label:'Under review',help:'Building Management is checking this report',codes:['UNDER_REVIEW']}:step):journeySteps;
+    const current=underReview?1:Math.max(0,stepOf(item.status_code)),closed=item.status_code==='UNCLAIMED_CLOSED',visited=new Set([0,...item.history.map(event=>stepOf(event.status_code)).filter(idx=>idx>=0)]);
     const steps=$('#item-journey').empty();
-    journeySteps.forEach((step,index)=>{
+    stepsData.forEach((step,index)=>{
       const state=index===current?'current':index<current?(visited.has(index)?'done':'skipped'):'upcoming';
       const label=index===4&&closed?'Never retrieved':step.label;
       const entry=$('<li>').addClass('journey-step is-'+state).toggleClass('is-closed',closed&&index===4).append($('<span>').addClass('journey-dot').attr('aria-hidden','true'),$('<span>').addClass('journey-label').text(label),$('<span>').addClass('journey-help').text(index===4&&closed?'Not collected; closed':step.help),$('<span>').addClass('visually-hidden').text(' · '+{current:'current step',done:'completed',skipped:'skipped',upcoming:'not reached yet'}[state]));
