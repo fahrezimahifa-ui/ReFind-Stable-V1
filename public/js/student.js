@@ -633,7 +633,8 @@ $(async function(){
           if(item.can_edit)card.append($('<div>').addClass('own-report-actions').append(U.navAction('Edit report',app.base+'report.html?edit='+item.item_id),$('<button>').addClass('text-button danger-text btn-report-delete record-delete').attr('type','button').text('Delete').on('click',function(){requestDelete(item.item_id,()=>load(currentPage,true),this);})));else if(item.edit_locked_reason)card.find('.discovery-body').append($('<p>').addClass('small muted').text(item.edit_locked_reason));box.append(card);});
         if(!data.items.length){
           if(tab==='reports'&&reportType){const kind=reportType==='LOST'?'Lost':'Found';box.append(U.empty('No active '+kind+' reports','You have no active '+kind+' reports right now.',app.base+'report.html?type='+reportType.toLowerCase(),'Report a '+kind+' item').append($('<button>').addClass('btn btn-outline').attr('type','button').text('Show all active reports').on('click',()=>{reportType='';load(1);})));}
-          else box.append(U.empty(tab==='closed'?'No closed reports':'No active reports',tab==='closed'?'Your reports that were returned or never retrieved appear here.':'Your own reports appear here.',app.base+'report.html','Report an item'));
+          else if(tab==='closed')box.append(U.empty('No closed reports','Your reports that were returned or never retrieved appear here.',app.base+'report.html','Report an item').append($('<p>').append($('<a>').addClass('text-link').attr('href',app.base+'history.html').text('Browse campus history'))));
+          else box.append(U.empty('No active reports','Your own reports appear here.',app.base+'report.html','Report an item'));
         }
         const reportLabel=tab==='closed'?'closed report':reportType==='LOST'?'active lost report':reportType==='FOUND'?'active found report':'active report';
         $('#activity-count').text(U.plural(data.total,reportLabel));U.pager(data,next=>load(next),'#activity-count');}
