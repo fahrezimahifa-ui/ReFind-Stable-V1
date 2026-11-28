@@ -381,16 +381,19 @@ $(async function(){
     let highlight=tab==='claims'&&validId(params.get('claim'))?params.get('claim'):null;
     // Approved, no time yet: the claim page says what happens next.
     const approvedNext='Approved. Building Management will set a pickup time and notify you.';
+    const defaultPickupNotes=new Set(['Awaiting a pickup appointment.','Arrange pickup with Building Management.','Pickup scheduled by BM.','Physical return confirmed by BM.']);
+    const customPickupNote=pickup=>{const text=String(pickup?.notes||'').trim();return text&&!defaultPickupNotes.has(text)?text:'';};
+    const pickupCancelled=pickup=>pickup?.handover_status==='PENDING'&&Boolean(customPickupNote(pickup));
     // Round 4 (owner): a claim is a regular card - the item's photo, the claim status chip, the title, where it was found,
     // one status line - with a View details button. Everything else is on the claim's own page (my-reports.html?claim=).
     function claimView(claim,pickup){
-      const returned=pickup?.handover_status==='COMPLETED',scheduled=pickup?.handover_status==='SCHEDULED',late=U.pickupPastDue(pickup);
+      const returned=pickup?.handover_status==='COMPLETED',scheduled=pickup?.handover_status==='SCHEDULED',late=U.pickupPastDue(pickup),cancelled=pickupCancelled(pickup);
       let line;
       if(returned)line='Returned '+U.date(pickup.completed_at||claim.updated_at)+(pickup.pickup_location?' · '+pickup.pickup_location:'');
       else if(scheduled)line=late?'Pickup time passed · contact Building Management':'Pickup '+U.date(pickup.scheduled_at,true)+(pickup.pickup_location?' · '+pickup.pickup_location:'');
-      else if(claim.claim_status==='APPROVED')line='Approved · pickup time being set';
+      else if(claim.claim_status==='APPROVED')line=cancelled?'Appointment cancelled · new pickup time being set':'Approved · pickup time being set';
       else line={PENDING:'Under review · sent '+U.date(claim.created_at),NEED_MORE_INFO:'Answer Building Management’s question',REJECTED:'Final for this item',WITHDRAWN:!claimsReadOnly&&claim.can_resubmit?'Withdrawn · you can claim again':'Withdrawn'}[claim.claim_status]||'';
-      return {returned,scheduled,late,line,code:returned?'COMPLETED':claim.claim_status,label:returned?'Returned':U.claimNames[claim.claim_status]};
+      return {returned,scheduled,late,cancelled,line,code:returned?'COMPLETED':claim.claim_status,label:returned?'Returned':U.claimNames[claim.claim_status]};
     }
     function claimMedia(item,className){
       const media=$('<div>').addClass(className);
@@ -431,11 +434,12 @@ $(async function(){
     function claimDetailParts(claim,pickup,item,reload){
       const view=claimView(claim,pickup),display=U.titleParts(claim.title).display,canResubmit=!claimsReadOnly&&claim.can_resubmit;
       const panel=(name,title)=>$('<section>').addClass('detail-card claim-panel '+name).append(title?$('<h2>').addClass('claim-panel-title').text(title):null);
+      const lateJump=view.late?$('<p>').addClass('claim-status-line is-late').append('Pickup time passed · ',refs.pickup_desk?$('<a>').addClass('claim-desk-jump').attr('href','#claim-desk').text('contact Building Management'):'contact Building Management'):null;
       const status=panel('claim-status-panel').append(
         $('<div>').addClass('claim-status-head').append(U.stateChip(view.code,view.label),$('<p>').addClass('claim-dates').text('Submitted '+U.date(claim.created_at,true))),
         claimSteps(claim,view),
-        // Under the steps the line only adds what they cannot say: the pickup time or return, or approval without a time.
-        view.line&&(view.returned||view.scheduled||claim.claim_status==='APPROVED')?$('<p>').addClass('claim-status-line').toggleClass('is-late',view.late).text(view.line):null);
+        // Non-overdue pickup details live once in the Pickup panel; keep only the overdue alert anchored to the desk card.
+        lateJump);
       const itemPanel=panel('claim-item-panel').append(claimMedia(item,'claim-item-media'),$('<div>').addClass('claim-item-body').append(
         $('<span>').addClass('item-type').text(item?(item.item_type==='FOUND'?'Found item':'Lost item'):'Item'),
         $('<h2>').addClass('claim-item-title').attr('title',claim.title).text(display),U.demoChip(claim.title),
@@ -446,17 +450,31 @@ $(async function(){
       const answer=panel('claim-answer-panel','Your answer').append(
         claim.ownership_answer?$('<p>').addClass('claim-answer').text(claim.ownership_answer):$('<p>').addClass('value-empty').text('No answer recorded.'),
         $('<p>').addClass('claim-photo-count').toggleClass('value-empty',!photos).text(photos?U.plural(photos,'private photo')+' shared with Building Management.':'No private photos shared.'));
-      const note=panel('claim-note-panel','Building Management’s note').append(
-        claim.review_note?$('<p>').addClass('claim-note').text(claim.review_note):$('<p>').addClass('value-empty').text('No note yet.'),
+      const approvedClaim=claim.claim_status==='APPROVED';
+      let reviewNote=String(claim.review_note||'').trim();
+      if(approvedClaim&&(view.scheduled||view.returned)&&reviewNote){
+        reviewNote=reviewNote.replace(/\s*Building Management will set a pickup time and notify you\.?/i,'').trim()||'Ownership verified.';
+      }
+      const note=panel('claim-note-panel',approvedClaim?'Approval note':'Building Management’s note').append(
+        reviewNote?$('<p>').addClass('claim-note').text(reviewNote):$('<p>').addClass('value-empty').text('No note yet.'),
         claim.claim_status==='REJECTED'?$('<p>').addClass('context-note').text('A rejected claim is final for this item.'):null);
       let pick=null;
-      if(view.returned||pickup||claim.claim_status==='APPROVED'){
-        // Only a scheduled appointment names a pickup place; before that the desk card is help/contact information only.
+      if(view.returned||pickup||approvedClaim){
+        // One authoritative Pickup panel: summary, BM's pickup note or cancellation reason, overdue note, and desk card.
         pick=panel('claim-pickup-panel','Pickup');
-        if(view.returned)pick.append($('<p>').addClass('context-note pickup-summary').append($('<span>').addClass('note-label').text('Returned'),' · '+U.date(pickup.completed_at,true)+(pickup.pickup_location?' · '+pickup.pickup_location:'')));
-        else if(view.scheduled){pick.append($('<p>').addClass('context-note pickup-summary').append($('<span>').addClass('note-label').text('Your pickup'),' · '+U.date(pickup.scheduled_at,true)+(pickup.pickup_location?' · '+pickup.pickup_location:'')));if(view.late)pick.append($('<p>').addClass('past-due-note').text('This pickup time has passed. If you have not collected the item yet, contact Building Management to arrange a new time.'));}
-        else pick.append($('<p>').addClass('context-note pickup-summary').text(approvedNext));
-        if(!view.returned&&refs.pickup_desk)pick.append($('<p>').addClass('claim-desk-intro').text((view.scheduled?'Questions or need a different time?':'Questions about your pickup?')+' Contact Building Management:'),U.deskCard(refs.pickup_desk));
+        const pickupNote=customPickupNote(pickup);
+        if(view.returned){
+          pick.append($('<p>').addClass('context-note pickup-summary').append($('<span>').addClass('note-label').text('Returned'),' · '+U.date(pickup.completed_at||claim.updated_at,true)+(pickup.pickup_location?' · '+pickup.pickup_location:'')));
+          if(pickupNote)pick.append($('<div>').addClass('claim-pickup-note').append($('<p>').addClass('claim-pickup-note-label').text('Pickup note'),$('<p>').addClass('claim-note').text(pickupNote)));
+        }else if(view.scheduled){
+          pick.append($('<p>').addClass('context-note pickup-summary').append($('<span>').addClass('note-label').text('Your pickup'),' · '+U.date(pickup.scheduled_at,true)+(pickup.pickup_location?' · '+pickup.pickup_location:'')));
+          if(pickupNote)pick.append($('<div>').addClass('claim-pickup-note').append($('<p>').addClass('claim-pickup-note-label').text('Pickup note'),$('<p>').addClass('claim-note').text(pickupNote)));
+          if(view.late)pick.append($('<p>').addClass('past-due-note').text('This pickup time has passed. If you have not collected the item yet, contact Building Management to arrange a new time.'));
+        }else if(view.cancelled){
+          pick.append($('<p>').addClass('context-note pickup-summary').append($('<span>').addClass('note-label').text('Appointment cancelled'),' · Ownership stays approved. Building Management will set a new pickup time and notify you.'));
+          pick.append($('<div>').addClass('claim-pickup-note').append($('<p>').addClass('claim-pickup-note-label').text('Cancellation reason'),$('<p>').addClass('claim-note').text(pickupNote)));
+        }else pick.append($('<p>').addClass('context-note pickup-summary').text(approvedNext));
+        if(!view.returned&&refs.pickup_desk)pick.append($('<p>').addClass('claim-desk-intro').text((view.scheduled?'Questions or need a different time?':'Questions about your pickup?')+' Contact Building Management:'),U.deskCard(refs.pickup_desk).attr('id','claim-desk'));
       }
       const actions=$('<div>').addClass('claim-detail-actions');
       if(canResubmit)actions.append($('<a>').addClass('btn btn-primary').attr('href',U.claimUrl(claim.item_id)).text(claim.claim_status==='WITHDRAWN'?'Claim again':'Update claim'));

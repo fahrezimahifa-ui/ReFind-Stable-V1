@@ -42,7 +42,7 @@ window.StudentUI=(()=>{
   // Help/contact details for Building Management. The office location is labelled so it is never read as a
   // pickup place or as where an item is stored; a scheduled pickup area is shown separately.
   // Each line keeps its "Label: value" text; the label is wrapped so it reads before the value.
-  function deskCard(desk){if(!desk)return null;const line=(label,value)=>$('<p>').append($('<span>').addClass('desk-label').text(label+':'),' ',value);return $('<div>').addClass('desk-card').append($('<strong>').text(desk.name),line('Office',desk.location),line('Hours',desk.hours),line('Contact',$('<span>').addClass('desk-contact').text(desk.contact)));}
+  function deskCard(desk){if(!desk)return null;const line=(label,value)=>$('<p>').append($('<span>').addClass('desk-label').text(label+':'),' ',value);const contact=String(desk.contact||'').trim();const contactEl=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)?$('<a>').addClass('desk-contact text-link').attr('href','mailto:'+contact).text(contact):$('<span>').addClass('desk-contact').text(contact);return $('<div>').addClass('desk-card').append($('<strong>').text(desk.name),line('Office',desk.location),line('Hours',desk.hours),line('Contact',contactEl));}
   // Display-only: a scheduled appointment whose time has passed. Workflow state is never changed here.
   function pickupPastDue(pickup){return pickup?.handover_status==='SCHEDULED'&&!!pickup.scheduled_at&&new Date(pickup.scheduled_at)<new Date();}
   // One-shot success message that survives a redirect; sessionStorage keeps it to this tab.
