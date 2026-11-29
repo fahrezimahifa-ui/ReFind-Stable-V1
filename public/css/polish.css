@@ -390,6 +390,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
   .card-media img,.gallery-main img,.bm-evidence img,.bm-photo-thumb{transition:opacity var(--motion-fast) var(--motion-ease)}
   .card-media img.is-loading,.gallery-main img.is-loading,.bm-evidence img.is-loading,.bm-photo-thumb.is-loading{opacity:0}
 }
+#enlarged-photo,#bm-evidence-image{height:auto}
 .skeleton-line.chip{width:100%;height:22px;border-radius:var(--radius-status)}
 .skeleton-line.w-90{margin:3px 0 4px}
 .skeleton-line.w-70,.skeleton-line.w-40{margin:4px 0}

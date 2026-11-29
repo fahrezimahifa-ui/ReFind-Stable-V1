@@ -139,7 +139,7 @@ $(async function () {
     const section = $('<section>').addClass('bm-evidence-section').append($('<h3>').text(title)), photos = $('<div>').addClass('bm-evidence');
     if (!urls?.length) section.append($('<p>').addClass('small muted').text(emptyText));
     else urls.forEach((src, index) => photos.append($('<button>').attr({type:'button','aria-label':'Enlarge ' + title + ' ' + (index + 1)}).append(U.fadeImage($('<img>').attr({alt:title + ' ' + (index + 1), loading:'lazy',decoding:'async',width:480,height:360})).attr('src',thumb(src))).on('click', function () {
-      trigger = this; const image = this.querySelector('img'); $('#bm-evidence-title').text(title + ' ' + (index + 1)); $('#bm-evidence-image').attr({width:1200,height:Math.round(1200*(image.naturalHeight||3)/(image.naturalWidth||4)),src, alt:title + ' ' + (index + 1)}); document.querySelector('#bm-evidence-dialog').showModal();
+      trigger = this; const image = this.querySelector('img'), width = image.naturalWidth && image.naturalWidth < 480 ? image.naturalWidth : 1200, height = Math.round(width*(image.naturalHeight||3)/(image.naturalWidth||4)); $('#bm-evidence-title').text(title + ' ' + (index + 1)); $('#bm-evidence-image').css('aspect-ratio',(image.naturalWidth||4)+'/'+(image.naturalHeight||3)).attr({width,height,src, alt:title + ' ' + (index + 1)}); document.querySelector('#bm-evidence-dialog').showModal();
     })));
     return section.append(photos);
   }
