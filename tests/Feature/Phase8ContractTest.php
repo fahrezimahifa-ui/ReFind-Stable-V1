@@ -230,7 +230,11 @@ final class Phase8ContractTest extends TestCase
             if ($old) {
                 $this->assertFileDoesNotExist(Workspace::media().'/'.$old, 'replaced avatar removed after commit');
             }
-            $this->get($r->json('profile.avatar_url'))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+            $avatarResponse = $this->get($r->json('profile.avatar_url'))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+            foreach (['private', 'max-age=2592000', 'immutable'] as $directive) {
+                $this->assertStringContainsString($directive, (string) $avatarResponse->headers->get('Cache-Control'));
+            }
+            $this->assertStringNotContainsString('no-store', (string) $avatarResponse->headers->get('Cache-Control'));
             $service = app(AccountService::class);
             $before = \AcademicSnapshot::capture($this->admin);
             try {

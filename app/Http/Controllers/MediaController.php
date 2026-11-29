@@ -50,7 +50,7 @@ final class MediaController
             $mime = 'image/jpeg';
         }
         $etag = '"'.hash('sha256', $photo->file_path.'|'.filesize($path).'|'.filemtime($path).'|'.($width ?? 0)).'"';
-        $headers = ['Cache-Control' => 'private, no-cache', 'ETag' => $etag, 'X-Content-Type-Options' => 'nosniff'];
+        $headers = ['Cache-Control' => $collection === 'items' ? 'private, max-age=2592000, immutable' : 'private, no-cache', 'ETag' => $etag, 'X-Content-Type-Options' => 'nosniff'];
         if (in_array($etag, array_map('trim', explode(',', $r->header('If-None-Match', ''))), true)) {
             return response('', 304, $headers);
         }
@@ -73,7 +73,7 @@ final class MediaController
             throw new ContractError('Picture not found.', 404, 'not_found');
         }
 
-        return response()->file($this->path($relative), Contract::headers() + ['Content-Type' => 'image/jpeg'])->setPrivate();
+        return response()->file($this->path($relative), array_replace(Contract::headers(), ['Cache-Control' => 'private, max-age=2592000, immutable', 'Content-Type' => 'image/jpeg']))->setPrivate();
     }
 
     private function path(string $relative): string
