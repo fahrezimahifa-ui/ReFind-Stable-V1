@@ -18,9 +18,9 @@ final class MediaController
         $id = Contract::id($r->query('id'));
         $width = null;
         if ($r->has('w')) {
-            if ($r->query('w') !== '480' || $r->query('kind') !== 'item') {
+            if (! in_array($r->query('w'), ['160', '480'], true) || ! in_array($r->query('kind'), ['item', 'claim'], true)) {
                 throw new ContractError('Invalid photo size.', 400);
-            }$width = 480;
+            }$width = (int) $r->query('w');
         }
         if ($r->query('kind') === 'item') {
             $u = $auth->require();
@@ -45,7 +45,7 @@ final class MediaController
         if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
             throw new ContractError('Photo not found.', 404, 'not_found');
         }
-        if ($width && ($photo->photo_kind ?? '') !== 'OWNERSHIP' && ($thumb = $this->thumbnail($path, $photo->file_path, $width))) {
+        if ($width && ($thumb = $this->thumbnail($path, $photo->file_path, $width))) {
             $path = $thumb;
             $mime = 'image/jpeg';
         }

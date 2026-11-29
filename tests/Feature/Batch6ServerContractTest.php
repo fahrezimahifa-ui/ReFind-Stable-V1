@@ -120,23 +120,55 @@ final class Batch6ServerContractTest extends TestCase
             $own = $this->get('/api/photos.php?kind=item&id='.$proofId)->assertOk();
             $this->assertStringContainsString('private', (string) $own->headers->get('Cache-Control'));
             $this->assertStringContainsString('no-cache', (string) $own->headers->get('Cache-Control'));
-            $this->get('/api/photos.php?kind=item&id='.$proofId.'&w=480')->assertOk();
-            $this->assertSame($thumbsBefore, glob(\App\Support\Workspace::media().'/thumbs/*') ?: [], 'OWNERSHIP photos never cache public thumbnails');
+            $etags = [];
+            foreach ([160, 480] as $width) {
+                $thumb = $this->get('/api/photos.php?kind=item&id='.$proofId.'&w='.$width)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+                $this->assertStringContainsString('no-cache', (string) $thumb->headers->get('Cache-Control'));
+                $this->assertStringNotContainsString('immutable', (string) $thumb->headers->get('Cache-Control'));
+                $this->assertSame([$width, (int) round(400 * $width / 600)], array_slice(getimagesize($thumb->baseResponse->getFile()->getPathname()), 0, 2));
+                $etags[$width] = $thumb->headers->get('ETag');
+            }
+            $thumbsAfter = glob(\App\Support\Workspace::media().'/thumbs/*') ?: [];
+            $this->assertCount(2, array_diff($thumbsAfter, $thumbsBefore), 'OWNERSHIP thumbnails live in private media storage');
 
             $this->asUser($this->bm);
             $this->get('/api/photos.php?kind=item&id='.$proofId)->assertOk();
+            foreach ([160, 480] as $width) {
+                $this->get('/api/photos.php?kind=item&id='.$proofId.'&w='.$width)->assertOk();
+                $this->get('/api/photos.php?kind=item&id='.$proofId.'&w='.$width, ['If-None-Match' => $etags[$width]])->assertStatus(304);
+            }
 
             $this->asUser($this->studentB);
             $this->get('/api/photos.php?kind=item&id='.$proofId)->assertForbidden();
+            foreach ([160, 480] as $width) {
+                $this->get('/api/photos.php?kind=item&id='.$proofId.'&w='.$width, ['If-None-Match' => $etags[$width]])->assertForbidden();
+            }
+            $this->assertSame($thumbsAfter, glob(\App\Support\Workspace::media().'/thumbs/*') ?: [], 'Denied requests cannot create or change thumbnails');
 
             $found = $this->item($this->studentA, 'FOUND', 'OPEN', 3, 35, 'UX14 Claim Target');
             $this->asUser($this->studentB);
-            $claimId = (string) $this->submit(['itemId' => (string) $found, 'answer' => 'Secret serial inside lining.'], [$this->png()])->assertCreated()->json('id');
+            $claimId = (string) $this->submit(['itemId' => (string) $found, 'answer' => 'Secret serial inside lining.'], [$this->png(600, 400)])->assertCreated()->json('id');
             $claimProofId = (string) $this->rows('SELECT claim_photo_id FROM claim_photos WHERE claim_id=?', [$claimId])[0]['claim_photo_id'];
             $this->get('/api/photos.php?kind=claim&id='.$claimProofId)->assertForbidden();
+            foreach ([160, 480] as $width) {
+                $this->get('/api/photos.php?kind=claim&id='.$claimProofId.'&w='.$width)->assertForbidden();
+            }
+            $this->asUser($this->bm);
+            foreach ([160, 480] as $width) {
+                $thumb = $this->get('/api/photos.php?kind=claim&id='.$claimProofId.'&w='.$width)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+                $this->assertStringContainsString('no-cache', (string) $thumb->headers->get('Cache-Control'));
+                $this->assertSame([$width, (int) round(400 * $width / 600)], array_slice(getimagesize($thumb->baseResponse->getFile()->getPathname()), 0, 2));
+            }
+            foreach (['item' => $proofId, 'claim' => $claimProofId] as $kind => $photoId) {
+                $this->get('/api/photos.php?kind='.$kind.'&id='.$photoId.'&w=320')->assertBadRequest();
+            }
 
             $this->app['auth']->guard('web')->logout();
             $this->withSession([])->get('/api/photos.php?kind=item&id='.$proofId)->assertUnauthorized();
+            foreach ([160, 480] as $width) {
+                $this->get('/api/photos.php?kind=item&id='.$proofId.'&w='.$width, ['If-None-Match' => $etags[$width]])->assertUnauthorized();
+                $this->get('/api/photos.php?kind=claim&id='.$claimProofId.'&w='.$width)->assertUnauthorized();
+            }
         });
     }
 
