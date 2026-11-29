@@ -27,7 +27,7 @@ final class AuthController
         if ($action === 'logout') {
             $auth->logout();
 
-            return Contract::json(['authenticated' => false, 'redirect' => '/login.html']);
+            return Contract::json(['authenticated' => false, 'redirect' => '/login.html'])->header('Clear-Site-Data', '"cache"');
         }
         $email = mb_strtolower(Contract::text($data, 'email', 200, false), 'UTF-8');
         $pw = $data['password'] ?? '';
