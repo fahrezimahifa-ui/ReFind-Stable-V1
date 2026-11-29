@@ -98,14 +98,17 @@ final class ClaimReadRepository
         $from = ' FROM claims c JOIN items i ON i.item_id=c.item_id JOIN users u ON u.user_id=c.claimant_user_id LEFT JOIN campus_locations l ON l.location_id=i.location_id';
         $clause = $from.($where ? ' WHERE '.implode(' AND ', $where) : '');
         $total = (int) DB::selectOne('SELECT COUNT(*) AS n'.$clause, $bindings)->n;
+        // resubmitted: the same rule as staffDetail()'s resubmitted_at (a PENDING claim after a more-info request).
         $claims = $this->rows(
-            'SELECT c.claim_id,c.item_id,c.claim_status,c.created_at,c.updated_at,i.title,u.full_name AS claimant_name,u.avatar_path AS claimant_avatar_path,(SELECT COUNT(*) FROM claim_photos p WHERE p.claim_id=c.claim_id) AS proof_count'
+            'SELECT c.claim_id,c.item_id,c.claim_status,c.created_at,c.updated_at,i.title,u.full_name AS claimant_name,u.avatar_path AS claimant_avatar_path,(SELECT COUNT(*) FROM claim_photos p WHERE p.claim_id=c.claim_id) AS proof_count,'
+            ."(c.claim_status='PENDING' AND EXISTS(SELECT 1 FROM notifications n WHERE n.claim_id=c.claim_id AND n.user_id=c.claimant_user_id AND n.notification_type='CLAIM_NEEDS_INFO')) AS resubmitted"
             .$clause.' ORDER BY c.updated_at DESC,c.claim_id DESC LIMIT ? OFFSET ?',
             [...$bindings, $limit, $offset],
         );
         foreach ($claims as &$claim) {
             $claim['claim_id'] = (string) $claim['claim_id'];
             $claim['item_id'] = (string) $claim['item_id'];
+            $claim['resubmitted'] = (bool) $claim['resubmitted'];
             $claim = $this->dates($this->avatar($claim));
         }
         unset($claim);

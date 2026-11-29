@@ -433,23 +433,16 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .detail-card>.detail-meta::before{content:"";position:absolute;top:0;left:6%;right:6%;height:1px;background:linear-gradient(90deg,transparent,var(--line) 18%,var(--line) 82%,transparent);pointer-events:none}
 .detail-card>.detail-meta{position:relative}
 @media(min-width:680px){.detail-card>.detail-meta::after{top:calc(var(--space-3) + 4px)}}
-/* My Activity: inline tab counts, attention dot on Claims, and secondary filter chips (UX-24). */
+/* My Activity: a quiet count after each tab name (desktop only, so phone tabs stay one line) and an attention dot on
+   Claims (UX-24). */
 .activity-tabs .type-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px}
-.tab-count{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;opacity:.85}
+.tab-count{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500;color:var(--muted)}
+.tab-count:not(:empty){margin-left:3px}
 .tab-attention-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--warning)}
 .tab-attention-dot[hidden]{display:none}
 @media(forced-colors:active){.tab-attention-dot{background:Highlight}}
-.activity-subfilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 12px}
-.activity-subfilters[hidden]{display:none}
-.subfilter-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:38px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--glass-control);color:var(--muted);font-size:13px;font-weight:600}
-.subfilter-chip:hover{background:var(--primary-soft);border-color:var(--primary);color:var(--navy)}
-.subfilter-chip.active{background:var(--primary-soft);border-color:var(--primary);color:var(--navy)}
-.subfilter-chip:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .empty-state .btn+.btn{margin-left:10px}
-@media(max-width:767px){
-  .activity-tabs>.type-tab{flex-wrap:wrap;padding-inline:6px;gap:2px 4px;font-size:13px;line-height:1.25}
-  .subfilter-chip{min-height:44px;padding:8px 14px;font-size:14px}
-}
+@media(max-width:767px){.activity-tabs .tab-count{display:none}}
 /* My Activity claim cards: the title opens the item; actions line up along the bottom of each row. */
 .activity-card .activity-title-link{color:var(--ink);text-decoration:none}
 .activity-card .activity-title-link:hover{color:var(--primary-hover);text-decoration:underline}
@@ -653,8 +646,8 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 @media(min-width:520px){.journey-steps.claim-steps[data-steps="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .claim-rejected-note{margin:var(--space-1) 0 0;max-width:none}
 .claim-rejected-note p{margin:0}
-.claim-recovery-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:8px}
-.claim-recovery-links .text-link{font-weight:600}
+/* Recovery links run inside the sentence (inline targets), not as 44px-tall stacked rows. */
+.claim-rejected-note .text-link{display:inline;min-height:0;font-size:inherit;font-weight:600}
 .claim-status-panel .claim-status-line{margin:0;color:var(--ink);font-weight:600}
 .claim-answer,.claim-note{margin:0;color:var(--value);white-space:pre-line;overflow-wrap:anywhere}
 .claim-photo-count{margin:0;color:var(--muted);font-size:14px}
@@ -762,7 +755,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .bm-photo-label.is-very_similar{background:var(--info-bg);color:var(--info)}
 :root[data-theme="dark"] .bm-queue-card .item-chip,:root[data-theme="dark"] .bm-queue-card .bm-photo-label{border:1px solid transparent}
 :root[data-theme="dark"] .bm-queue-card.selected .item-chip,:root[data-theme="dark"] .bm-queue-card:hover .item-chip,:root[data-theme="dark"] .bm-queue-card.selected .bm-photo-label,:root[data-theme="dark"] .bm-queue-card:hover .bm-photo-label{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32)}
-.bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:13px;font-weight:500}
 .bm-photo-fallback::before,.bm-photo-fallback::after{content:"";flex:1;height:1px;background:var(--line)}
 .bm-photo-fallback[hidden]{display:none}
 @media(min-width:1100px){.bm-main>.photo-search-notice{margin:12px 0 0}}
@@ -784,9 +777,6 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
   .bm-type-filter{display:grid;flex:1 1 100%;grid-template-columns:repeat(3,minmax(0,1fr))}
   .bm-type-btn{min-width:0;padding:0 8px}
 }
-.bm-card-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
-.bm-resubmitted-badge{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--info-line);border-radius:var(--radius-status);background:var(--info-bg);color:var(--info);font-size:12px;font-weight:700;line-height:1.2}
-:root[data-theme="dark"] .bm-queue-card.selected .bm-resubmitted-badge,:root[data-theme="dark"] .bm-queue-card:hover .bm-resubmitted-badge{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32);color:#d7e6ff}
 /* Walkthrough fixes batch 3 (UX-32): live 24-hour WIB preview beneath BM pickup date/time input. */
 .bm-date-preview{display:block;margin-top:6px;color:var(--value);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .bm-date-preview[hidden]{display:none}
@@ -846,16 +836,26 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 /* Walkthrough fixes batch 5 (UX-18): distinguish already-rejected Related reports cards cleanly. */
 .discovery-card.is-claim-rejected{opacity:.78}
 .discovery-card.is-claim-rejected:hover,.discovery-card.is-claim-rejected:focus-within{opacity:1}
-.discovery-card .card-claim-status.is-rejected{display:inline-flex;align-items:center;width:fit-content;margin:6px 0 0;padding:4px 9px;border:1px solid var(--danger-line);border-radius:var(--radius-status);background:var(--danger-bg);color:var(--danger);font-size:12px;font-weight:700;line-height:1.3}
 /* Walkthrough fixes batch 5 (UX-19): reporter-only private proof confirmation strip on item.html. */
 .item-private-summary{display:flex;align-items:flex-start;gap:9px;margin:0 0 var(--space-2);padding:10px 14px;border:1px solid var(--private-line);border-radius:var(--radius-status);background:var(--glass-private);color:var(--private-text);font-size:13.5px;line-height:1.45}
 .item-private-summary[hidden]{display:none}
 .item-private-summary svg{flex:none;margin-top:2px;color:var(--private-text)}
 /* Walkthrough fixes batch 6 (UX-30): quiet stacked reporter email and student ID under identity in BM records. */
+/* BM reporter contact (UX-30): the name opens a small popover card with email and Student ID. */
 .bm-person{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.bm-person-meta{display:flex;flex-direction:column;gap:2px;max-width:100%;font-size:13.5px;line-height:1.4;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
-.bm-person-email{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
-.bm-person-email:hover,.bm-person-email:focus-visible{color:var(--primary-hover)}
+.bm-person-trigger{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;margin:-4px -8px;padding:4px 8px;border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bm-person-trigger:hover{background:var(--subtle)}
+.bm-person-trigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.bm-person-trigger>.ui-icon{flex:none;width:14px;height:14px;color:var(--muted)}
+.bm-person:has(.bm-person-card:popover-open) .bm-person-trigger>.ui-icon{rotate:180deg}
+.bm-person-card[popover]{position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 16px));padding:14px 16px;border:1px solid var(--glass-edge);border-radius:14px;background:var(--menu-surface);color:var(--ink);box-shadow:var(--glass-shadow),0 14px 32px rgb(16 24 40 / .14)}
+.bm-person-card dl,.bm-person>dl{display:grid;gap:2px;margin:12px 0 0;font-size:14px;line-height:1.4}
+.bm-person>dl{margin:0}
+.bm-person-card dt,.bm-person>dl dt{font-weight:600;color:var(--ink)}
+.bm-person-card dd,.bm-person>dl dd{margin:0 0 8px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.bm-person-card dd:last-child,.bm-person>dl dd:last-child{margin-bottom:0}
+.bm-person-card dd a,.bm-person>dl dd a{color:var(--link);text-decoration:none}
+.bm-person-card dd a:hover,.bm-person-card dd a:focus-visible{text-decoration:underline}
 /* Walkthrough fixes batch 6 (UX-11): clean opt-out checkbox below Found private clue when plain items have no hidden mark. */
 .found-no-clue{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 8px;padding:4px 0;color:var(--ink);font-size:14.5px;font-weight:500;cursor:pointer}
 .found-no-clue[hidden]{display:none}

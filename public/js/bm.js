@@ -148,16 +148,46 @@ $(async function () {
   const group = (title, ...content) => $('<section>').addClass('bm-group').append(title ? $('<h3>').addClass('bm-group-title').text(title) : null, ...content);
   // A missing value reads as missing (muted), so it never outweighs its label.
   const placeholder = text => $('<span>').addClass('value-empty').text(text);
+  // The reporter's contact details (BM payloads only, UX-30) open from their name in a small card, so the record stays
+  // calm. Popover API: the browser closes it on Esc or an outside click. It is placed under the name with fixed
+  // coordinates (no CSS anchor positioning needed) and closes on scroll or resize so it never drifts from the name.
+  let personCards = 0;
   function reporterContact(report) {
     if (!report?.reporter_name) return placeholder('Not specified');
-    const box = $('<div>').addClass('bm-person').append(shell.identity(report.reporter_name, report.reporter_avatar_url));
-    if (report.reporter_email || report.reporter_student_id) {
-      const details = $('<div>').addClass('bm-person-meta');
-      if (report.reporter_email) details.append($('<a>').addClass('bm-person-email').attr('href', 'mailto:' + report.reporter_email).text(report.reporter_email));
-      if (report.reporter_student_id) details.append($('<span>').addClass('bm-person-id').text('Student ID: ' + report.reporter_student_id));
-      box.append(details);
+    const box = $('<div>').addClass('bm-person');
+    if (!('reporter_email' in report)) return box.append(shell.identity(report.reporter_name, report.reporter_avatar_url));
+    const value = text => text ? document.createTextNode(text) : placeholder('Not specified');
+    const id = 'bm-person-card-' + (++personCards);
+    const card = $('<div>').attr({id, popover: 'auto', role: 'dialog', 'aria-label': 'Contact details for ' + report.reporter_name}).addClass('bm-person-card').append(
+      shell.identity(report.reporter_name, report.reporter_avatar_url),
+      $('<dl>').append(
+        $('<dt>').text('Email'), $('<dd>').append(report.reporter_email ? $('<a>').attr('href', 'mailto:' + report.reporter_email).text(report.reporter_email) : value('')),
+        $('<dt>').text('Student ID'), $('<dd>').append(value(report.reporter_student_id))));
+    const trigger = $('<button>').attr({type: 'button', popovertarget: id, title: 'Show contact details'}).addClass('bm-person-trigger').append(
+      shell.identity(report.reporter_name, report.reporter_avatar_url),
+      $('<svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'));
+    if (typeof card[0].showPopover !== 'function') {
+      // Without the Popover API the details simply show as rows under the name.
+      return box.append(shell.identity(report.reporter_name, report.reporter_avatar_url), card.removeAttr('popover role aria-label').addClass('is-inline').children('dl'));
     }
-    return box;
+    const close = () => card[0].hidePopover();
+    card.on('beforetoggle', event => {
+      if (event.originalEvent.newState !== 'open') return;
+      const r = trigger[0].getBoundingClientRect(), width = Math.min(320, innerWidth - 16);
+      card[0].style.left = Math.max(8, Math.min(r.left, innerWidth - width - 8)) + 'px';
+      card[0].style.top = (r.bottom + 6) + 'px';
+    }).on('toggle', event => {
+      if (event.originalEvent.newState === 'open') {
+        const r = trigger[0].getBoundingClientRect(), height = card[0].offsetHeight;
+        if (r.bottom + 6 + height > innerHeight - 8 && r.top - height - 6 >= 8) card[0].style.top = (r.top - height - 6) + 'px';
+        addEventListener('scroll', close, {passive: true, capture: true, once: true});
+        addEventListener('resize', close, {once: true});
+      } else {
+        removeEventListener('scroll', close, {capture: true});
+        removeEventListener('resize', close);
+      }
+    });
+    return box.append(trigger, card);
   }
   function field(title, text, extra = '') { return $('<section>').addClass('bm-field ' + extra).append($('<h3>').addClass('bm-field-label').text(title), $('<p>').toggleClass('value-empty', !text).text(text || 'Not specified')); }
   function block(title, text, priv = false) { return $('<div>').addClass('bm-block' + (priv ? ' private' : '')).append($('<h3>').text(title), $('<p>').toggleClass('value-empty', !text).text(text || 'No identifying detail recorded.')); }
@@ -386,8 +416,8 @@ $(async function () {
         const detail = tab === 'claims' ? record.claimant_name + ' · ' + U.plural(record.proof_count, 'supporting image') : tab === 'reports' ? (record.item_type === 'LOST' ? 'Lost · ' : 'Found · ') + U.locationText(record) : record.claimant_name + ' · ' + (code === 'COMPLETED' ? 'Returned' : record.scheduled_at ? U.date(record.scheduled_at,true) : 'Not scheduled yet');
         const summary=$('<p>').text(detail);
         if(tab!=='reports'){const extra=tab==='claims'?U.plural(record.proof_count,'supporting image'):code==='COMPLETED'?'Returned':record.scheduled_at?U.date(record.scheduled_at,true):'Not scheduled yet';summary.empty().addClass('bm-queue-person').append(shell.identity(record.claimant_name,record.claimant_avatar_url),$('<span>').text(extra));}
-        const resubmitted = tab === 'claims' && code === 'PENDING' && Boolean(record.created_at && record.updated_at && new Date(record.updated_at).getTime() > new Date(record.created_at).getTime());
-        const head = resubmitted ? $('<span>').addClass('bm-card-badges').append(U.stateChip(code,label), $('<span>').addClass('bm-resubmitted-badge').text('Resubmitted')) : U.stateChip(code,label);
+        // One chip per card: a claim resubmitted after a more-info request (server flag) shows that as its chip.
+        const head = U.stateChip(code, tab === 'claims' && record.resubmitted === true ? 'Resubmitted' : label);
         const parts = [head,tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
         // Photo matches: the matched photo as a thumbnail and the similarity label beside the status chip.
         const content = record.match_label ? [$('<img>').addClass('bm-photo-thumb').attr({src:U.thumbUrl(record.photos[0]),alt:'',loading:'lazy',width:64,height:64}),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
