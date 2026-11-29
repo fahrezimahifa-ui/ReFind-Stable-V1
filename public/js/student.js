@@ -166,7 +166,7 @@ $(async function(){
     const shortBackTitle=t=>{const chars=Array.from(String(t||'').trim());return chars.length>36?chars.slice(0,35).join('').trimEnd()+'…':chars.join('');};
     function showPhoto(){const photo=item.photos[photoIndex],image=$('#gallery-image');if(photo&&image.attr('src')!==photo)U.fadeImage(image.off('load error'));image.attr({src:photo||'',alt:item.title}).prop('hidden',!photo);$('#gallery-empty').prop('hidden',!!photo);$('#gallery-open').prop('disabled',!photo);$('#gallery-thumbs button').attr('aria-pressed','false').eq(photoIndex).attr('aria-pressed','true');}
     async function load(){clearPage();loading(true);try{item=(await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
-      $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
+      $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo,160),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
       const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true',staffReportsUnavailable=document.body.dataset.staffReportsUnavailable==='true';
       const isReporter=String(item.reporter_user_id)===String(app.state.user?.id);
       const privSummary=$('#item-private-summary').empty().prop('hidden',true);
@@ -285,7 +285,7 @@ $(async function(){
       if(!existing)history.replaceState(null,'',app.base+'report.html?'+query({type:type.toLowerCase(),from:validId(from)?from:''}));}
     if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue||'');$('#r-no-clue').prop('checked',type==='FOUND'&&!existing.private_clue&&!savedProof.length);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
       if(!$('#r-category').val())$('[data-error="category_id"]').text('The previous category is no longer offered. Choose a current one.').prop('hidden',false);
-      existing.photos.forEach((photo,index)=>$('#saved-public').append($('<div>').addClass('upload-preview').append($('<img>').attr({src:photo,alt:'Saved public photo '+(index+1)}),$('<button>').attr({type:'button','aria-label':'Remove saved public photo '+(index+1)}).text('Remove saved').on('click',function(){keepPublic=keepPublic.filter(id=>id!==String(existing.photo_ids[index]));$(this).parent().remove();}))));
+      existing.photos.forEach((photo,index)=>$('#saved-public').append($('<div>').addClass('upload-preview').append($('<img>').attr({src:U.thumbUrl(photo),alt:'Saved public photo '+(index+1)}),$('<button>').attr({type:'button','aria-label':'Remove saved public photo '+(index+1)}).text('Remove saved').on('click',function(){keepPublic=keepPublic.filter(id=>id!==String(existing.photo_ids[index]));$(this).parent().remove();}))));
       function renderSavedProof(){
         const list=$('#saved-proof-list').empty();
         $('#keep-proof').prop('checked',keepProof.length>0);
@@ -295,7 +295,7 @@ $(async function(){
         savedProof.forEach((photoId,index)=>{
           const kept=keepProof.includes(photoId);
           const item=$('<li>').addClass('saved-proof-item').toggleClass('is-removed',!kept);
-          const thumb=$('<img>').addClass('saved-proof-thumb').attr({src:app.base+'api/photos.php?kind=item&id='+encodeURIComponent(photoId),alt:'Saved private photo '+(index+1),width:52,height:52,loading:'lazy'});
+          const thumb=$('<img>').addClass('saved-proof-thumb').attr({src:U.thumbUrl(app.base+'api/photos.php?kind=item&id='+encodeURIComponent(photoId),160),alt:'Saved private photo '+(index+1),width:52,height:52,loading:'lazy'});
           const label=$('<span>').addClass('saved-proof-label').text('Saved private photo '+(index+1)+(kept?'':' · will be removed'));
           const main=$('<span>').addClass('saved-proof-main').append(thumb,label);
           const action=$('<button>').attr({type:'button','aria-label':(kept?'Remove':'Keep')+' saved private photo '+(index+1)}).addClass(kept?'text-button danger-text':'text-button').text(kept?'Remove':'Keep').on('click',()=>{
@@ -494,7 +494,7 @@ $(async function(){
     const lost=await loadLinkableLostReports(id);
     U.fillSelect('#c-lost',lost.map(r=>({id:r.item_id,name:U.titleParts(r.title).display+' · '+r.location_name})),'No linked Lost report');
     const targetThumb=$('<div>').addClass('claim-target-thumb').attr('aria-hidden','true');
-    if(item.photos?.length){const img=$('<img>').attr({alt:'',width:56,height:56,decoding:'async'});U.fadeImage(img,()=>img.replaceWith(U.noPhoto())).attr('src',U.thumbUrl(item.photos[0]));targetThumb.append(img);}
+    if(item.photos?.length){const img=$('<img>').attr({alt:'',width:56,height:56,decoding:'async'});U.fadeImage(img,()=>img.replaceWith(U.noPhoto())).attr('src',U.thumbUrl(item.photos[0],160));targetThumb.append(img);}
     else targetThumb.append(U.noPhoto());
     $('#claim-target').empty().append(targetThumb,$('<div>').addClass('claim-target-info').append($('<h2>').attr('title',item.title).text(U.titleParts(item.title).display),U.demoChip(item.title),$('<p>').text(U.locationText(item))));
     let kept=(own?.ownership_photo_ids||[]).map(String),sending=false;

@@ -135,7 +135,7 @@ $(async function () {
     syncReportType();
   }
   // A labelled row of photo thumbnails; each opens large. Public photos pass U.thumbUrl so the row loads card-sized copies.
-  function evidence(urls, title, thumb = src => src, emptyText = 'No supporting images provided.') {
+  function evidence(urls, title, thumb = U.thumbUrl, emptyText = 'No supporting images provided.') {
     const section = $('<section>').addClass('bm-evidence-section').append($('<h3>').text(title)), photos = $('<div>').addClass('bm-evidence');
     if (!urls?.length) section.append($('<p>').addClass('small muted').text(emptyText));
     else urls.forEach((src, index) => photos.append($('<button>').attr({type:'button','aria-label':'Enlarge ' + title + ' ' + (index + 1)}).append($('<img>').attr({src:thumb(src), alt:title + ' ' + (index + 1), loading:'lazy'})).on('click', function () {
@@ -420,7 +420,7 @@ $(async function () {
         const head = U.stateChip(code, tab === 'claims' && record.resubmitted === true ? 'Resubmitted' : label);
         const parts = [head,tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
         // Photo matches: the matched photo as a thumbnail and the similarity label beside the status chip.
-        const content = record.match_label ? [$('<img>').addClass('bm-photo-thumb').attr({src:U.thumbUrl(record.photos[0]),alt:'',loading:'lazy',width:64,height:64}),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
+        const content = record.match_label ? [$('<img>').addClass('bm-photo-thumb').attr({src:U.thumbUrl(record.photos[0],160),alt:'',loading:'lazy',width:64,height:64}),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
         box.append($('<button>').addClass('bm-queue-card').toggleClass('selected',id === selected).toggleClass('has-photo',Boolean(record.match_label)).attr({type:'button','data-record-id':id,'aria-pressed':String(id === selected)}).append(...content).on('click',async function () {
           if (saving) return; selected = id; pinned = false; $('#bm-selection-note').prop('hidden',true);
           // On phones the detail is its own step, so the system Back button returns to the list.
