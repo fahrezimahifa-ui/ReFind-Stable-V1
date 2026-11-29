@@ -7,7 +7,10 @@
   --card-media-height:176px;
   --card-surface:rgb(255 255 255 / .9);
   --skeleton-base:#e8edf6; --skeleton-shine:#f5f7fc;
+  --motion-ease:cubic-bezier(.2,.7,.25,1);
+  --motion-fast:150ms; --motion-base:200ms; --motion-slow:250ms;
 }
+@media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms}}
 :root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
 @media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel)}}
 
@@ -383,8 +386,10 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 #activity-results .discovery-card .card-meta.card-when{margin-top:-2px}
 /* No layout jumps: photos fade in once loaded (the frame is already reserved); skeletons match real card height;
    later loads keep the current cards, dimmed, until the new ones replace them; the count line keeps its height. */
-@media(prefers-reduced-motion:no-preference){.card-media img,.gallery-main img{transition:opacity 150ms ease}}
-.card-media img.is-loading,.gallery-main img.is-loading{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .card-media img,.gallery-main img,.bm-evidence img,.bm-photo-thumb{transition:opacity var(--motion-fast) var(--motion-ease)}
+  .card-media img.is-loading,.gallery-main img.is-loading,.bm-evidence img.is-loading,.bm-photo-thumb.is-loading{opacity:0}
+}
 .skeleton-line.chip{width:100%;height:22px;border-radius:var(--radius-status)}
 .skeleton-line.w-90{margin:3px 0 4px}
 .skeleton-line.w-70,.skeleton-line.w-40{margin:4px 0}

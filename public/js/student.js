@@ -240,7 +240,7 @@ $(async function(){
       });
       $('#item-content').prop('hidden',false);loading(false);document.body.dataset.ready='true';}catch(e){failed(e);}}
     $('#item-matches,#item-notice').off('click.itemreturn').on('click.itemreturn','a[href*="item.html"]',()=>{if(item)U.pushItemReturn('Back to '+shortBackTitle(U.titleParts(item.title).display),itemOriginKey);});
-    $('#gallery-open').on('click',function(){if(!item?.photos.length)return;dialogTrigger=this;$('#enlarged-photo').attr({src:item.photos[photoIndex],alt:item.title});document.querySelector('#photo-dialog').showModal();});bindRetry(load);await load();
+    $('#gallery-open').on('click',function(){if(!item?.photos.length)return;dialogTrigger=this;const image=document.querySelector('#gallery-image');$('#enlarged-photo').attr({width:1200,height:Math.round(1200*(image.naturalHeight||3)/(image.naturalWidth||4)),src:item.photos[photoIndex],alt:item.title});document.querySelector('#photo-dialog').showModal();});bindRetry(load);await load();
   }
   async function reportForm(){
     const edit=params.get('edit'),from=params.get('from');
