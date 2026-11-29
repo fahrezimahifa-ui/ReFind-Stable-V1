@@ -303,6 +303,9 @@ final class Phase8ContractTest extends TestCase
             $this->assertError($this->send('/api/register.php', ['password' => 'short', 'confirm_password' => 'short'] + $valid), 422, 'validation_error', 'Use at least 10 characters for your password.', 'password');
             $this->assertError($this->send('/api/register.php', ['confirm_password' => 'different value 1'] + $valid), 422, 'validation_error', 'Passwords do not match.', 'confirm_password');
             $this->assertError($this->call('POST', '/api/register.php', [], [], [], ['HTTP_X_CSRF_TOKEN' => self::TOKEN, 'HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], json_encode($valid)), 400, 'invalid_request', 'Use the account creation form.');
+            // The validation checks above use most of the address limiter's 10 attempts per 15 minutes. Start a fresh
+            // window so the creation and duplicate checks below test registration itself; the limiter has its own check.
+            file_put_contents(Workspace::storage().'/auth/registration-attempts.json', '');
 
             $r = $this->send('/api/register.php', $valid)->assertCreated();
             $this->assertSame([true, 'STUDENT', '/index.html', 'Synthetic New Student'], [$r->json('authenticated'), $r->json('user.role'), $r->json('redirect'), $r->json('user.name')]);
