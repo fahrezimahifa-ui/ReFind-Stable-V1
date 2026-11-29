@@ -740,3 +740,19 @@ Reviewed on `fix/ui-6` with the owner, who asked for a lighter, calmer, less att
 - **Test fix:** `test_student_self_registration` clears the registration limiter after its validation block (batch 6 had pushed it past 10 attempts, so the duplicate check got 429).
 - **Provenance:** hashes and reasons for `polish.css`, `student.js`, `bm.js`, and one `laravel_divergences` note for the walkthrough-fix server behaviour.
 - **Checks:** captures `claude-review\before`, `after-A`…`after-A3`, `after-B`, `after-B2` (guard blocked 0, no JS errors or 5xx, CLS no worse, overlaps clear apart from the pre-existing 390px BM pickup note, restore identical every run); full `verify-candidate.py --browser` on Gemini's `2729da3` stopped at PHPUnit 67/68 (the limiter test), then passed all 29 steps on `e1c22e2` (`candidate-20261129T031350Z`) and on `86516c6` (`candidate-20261129T032700Z`).
+
+## Motion and photo speed (December 2026)
+
+### Batch 1: photo delivery (29 November 2026, codex)
+
+Branch `fix/motion-1` off reviewed `develop` `3f93164`. Public item photos and token-versioned avatars use a private 30-day immutable browser cache; explicit logout sends `Clear-Site-Data: "cache"`. OWNERSHIP and claim photos keep private no-cache/ETag responses and their existing reporter/BM authorization. Authorized item/claim widths are 160 and 480, using private JPEG copies without modifying originals.
+
+Compact gallery, saved-proof, claim-target and BM photo-match spots request 160 px; evidence and saved-public previews request 480 px. Main and enlarged photos keep original URLs. Explicit dimensions and a reserved source ratio stabilize photos, the main item photo has high fetch priority, and BM previews use the existing fade helper. Shared 150/200/250 ms motion tokens shorten on phones; new fades are off with reduced motion. Profile and 3D tilt remain unchanged. A separate review fix corrects the oversized enlargement frame found in the first after set.
+
+**Owner decision:** Chrome may retain a public photo in renderer memory after sign-out even while acknowledging cache clearing. The owner accepts this for public item photos, which every signed-in user can view. The cache header is best-effort; private-photo and protected-API authorization must still be enforced after logout. This limitation stays in the batch report's Partly done or skipped section.
+
+**Files:** `MediaController.php`, `AuthController.php`, item/bm Blade shells, `student-common.js`, `student.js`, `bm.js`, `polish.css`, `SOURCE_PROVENANCE.json`, and deliberate contract assertions in `test-http.py`, `AuthContractTest.php`, `Phase8ContractTest.php`, `Batch6ServerContractTest.php`. No pinned asset, dependency, schema or grant change.
+
+**Checks:** Node/PHP/Blade syntax and committed provenance checks passed (33 pinned native assets unchanged). Before/after captures: 81 comparison pairs at 1440 light, 390 dark and 1180 light; all 15 CLS values unchanged and 12/12 floating bars clear. Corrected dialog captures and four motion clips passed, with unchanged image boxes and reduced-motion fades disabled. Repeat server image requests: Explore 10 → 0, item 2 → 0, BM claim 2 → 1 (private revalidation retained). After logout, 12 ordinary/ETag private-photo checks and 10 protected-API checks returned 401; sessions were anonymous. Navigation 56/56, photo-search UI 44/44, photo-search HTTP 29/29; fake provider and exact snapshot restore True for every run. The accepted public-photo memory-cache leftover is recorded in the report. Final static/scope checks run after this documentation-only commit..
+
+**Review:** cache headers, best-effort sign-out clearing and private thumbnails require Claude's privacy/rule audit, PHPUnit, phase HTTP/UI/security suites and full candidate verification. Evidence: `C:\ReFind-Laravel\evidence\motion-20261129\codex-batch1.md`.
