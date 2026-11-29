@@ -128,6 +128,14 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
   .bm-main>#bm-tabs{grid-column:1;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .bm-main>#bm-tabs .type-tab{min-width:0;padding-inline:8px}
   .bm-main>.bm-filters{grid-column:2;margin:0;padding:10px}
+  /* One toolbar panel (owner, 29 Nov 2026): the search panel spans both columns and the tabs sit inside its left edge,
+     still exactly the queue column wide, so the search keeps lining up with the detail panel and no empty space opens
+     beside the tabs when photo search adds its row (which runs the panel's full width). Phones keep their layout. */
+  .bm-main>#bm-tabs,.bm-main>.bm-filters{grid-row:2}
+  .bm-main>#bm-tabs{position:relative;z-index:1;align-self:start;margin:10px 0 0 10px}
+  .bm-main>#bm-tabs .type-tab{min-height:48px}
+  .bm-main>.bm-filters{grid-column:1/-1;padding-left:calc(var(--bm-queue-width) + 22px)}
+  .bm-main>.bm-filters>.photo-search-chip,.bm-main>.bm-filters>.photo-search-error{flex-basis:calc(100% + var(--bm-queue-width) + 12px);margin-left:calc(-1 * (var(--bm-queue-width) + 12px))}
   .bm-main>.bm-layout{margin-top:16px;grid-template-columns:var(--bm-queue-width) minmax(0,1fr)}
   /* Here the detail panel is the scroll container: its own padding is the bar's inset, so a stuck bar sits as far from
      the panel's bottom edge as from its sides, and scrolled-to controls stay clear of it. */
@@ -758,6 +766,8 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:13px;font-weight:500}
 .bm-photo-fallback::before,.bm-photo-fallback::after{content:"";flex:1;height:1px;background:var(--line)}
 .bm-photo-fallback[hidden]{display:none}
+/* BM no-match tip: the photo row's label says "No close matches" from 768px up, so the tip's lead is for phones. */
+@media(min-width:768px){.photo-notice-lead{display:none}}
 @media(min-width:1100px){.bm-main>.photo-search-notice{margin:12px 0 0}}
 @media(max-width:767px){.photo-search-toggle button{min-height:40px}}
 /* Walkthrough fixes batch 3 (UX-31): BM tab count badges (amber when pickups are overdue), Reports All/Found/Lost filter, and Resubmitted badge. */

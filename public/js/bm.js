@@ -669,14 +669,16 @@ $(async function () {
     const wordsPlaceholder = $('#bm-search').attr('placeholder');
     const photoNotice = $('<p>').addClass('photo-search-notice').attr('role','status').prop('hidden',true).insertAfter('.bm-filters');
     const photoFallback = $('<p>').addClass('bm-photo-fallback').attr('role','status').text('Showing all reports').prop('hidden',true).insertBefore('#bm-queue-list');
-    const notice = text => photoNotice.text(text || '').prop('hidden',!text);
+    // lead: words the photo row already shows on wider screens (its label is screen-reader-only on phones), so the
+    // notice repeats them on phones only (polish.css .photo-notice-lead).
+    const notice = (text, lead) => photoNotice.empty().append(lead ? $('<span>').addClass('photo-notice-lead').text(lead + ' ') : null, text || '').prop('hidden',!text);
     let photoMode = false, savedWords = '';
     function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } syncReportType(); }
     if (state.visual_staff_enabled === true && reportsAvailable) photo = new PhotoSearch({field:$('#bm-search').closest('.search-field'),container:'.bm-filters',endpoint:'staff-visual-search.php',
       toggle:{label:'Reports to compare',options:[['LOST','Lost reports'],['','All reports']],value:'LOST'},
       fields:() => ({type:photo.toggleValue,status:$('#bm-state').val()}),
       onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); photoFallback.prop('hidden',true); syncReportType(); resetSelection(); },
-      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; photoFallback.prop('hidden',r.state !== 'no_match'); if (!photoData) notice(r.state === 'no_match' ? 'No close photo matches. Try cropping closer to the item or adding another angle.' : 'Photo search is not ready yet: report photos are still being prepared.'); pinned = false; selected = null; loadQueue(1); },
+      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; photoFallback.prop('hidden',r.state !== 'no_match'); if (!photoData) { if (r.state === 'no_match') notice('Try cropping closer to the item or adding another angle.', 'No close photo matches.'); else notice('Photo search is not ready yet: report photos are still being prepared.'); } pinned = false; selected = null; loadQueue(1); },
       onError:e => { photoData = null; photoFallback.prop('hidden',true); notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
       onClear:restore => { endPhoto(restore); resetSelection(); loadQueue(1); }});
     photo?.setAvailable(tab === 'reports');
