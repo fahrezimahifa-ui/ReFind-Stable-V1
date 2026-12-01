@@ -102,9 +102,19 @@
   }
   function announce(message){const status=document.getElementById('theme-status');if(status)status.textContent=message;}
   function setPreference(value){
+    const prevTheme=effective();
     preference=validTheme(value);
     try{if(preference)localStorage.setItem(themeKey,preference);else localStorage.removeItem(themeKey);}catch(_){}
-    render();announce((preference?'':'Following your device. ')+(effective()==='dark'?'Dark mode enabled.':'Light mode enabled.'));
+    const nextTheme=effective(),message=(preference?'':'Following your device. ')+(nextTheme==='dark'?'Dark mode enabled.':'Light mode enabled.');
+    if(nextTheme!==prevTheme&&!reduced.matches&&typeof document.startViewTransition==='function'){
+      root.dataset.themeTransition='';
+      try{
+        const vt=document.startViewTransition(()=>{render();announce(message);});
+        vt.finished.finally(()=>{delete root.dataset.themeTransition;});
+        return;
+      }catch(_){delete root.dataset.themeTransition;}
+    }
+    render();announce(message);
   }
   function setMotion(value){motion=value===true;try{localStorage.setItem(motionKey,motion?'on':'off');}catch(_){}render();announce(motionDescription());}
   render();
