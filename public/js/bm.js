@@ -63,6 +63,7 @@ $(async function () {
   }
   function error(e) {
     if (e.status === 401) { location.replace(app.loginUrl()); return; }
+    $('#bm-queue-list').removeAttr('aria-busy');
     feedback(e.message || String(e)); $('#bm-retry').prop('hidden', false); $('#bm-loading').prop('hidden', true);
   }
   const emptyDetail = (title = 'Choose a record', message = claimsReadOnly ? 'Select a claim to see its details.' : 'Select a card to see its details and next steps.') => U.empty(title, message);
@@ -382,6 +383,8 @@ $(async function () {
   }
   async function loadQueue(next = page, keepFeedback = false, options = null) {
     page = next; const sequence = ++request;
+    const queueList = $('#bm-queue-list');
+    if (queueList.children().length) queueList.attr('aria-busy', 'true');
     $('#bm-loading').prop('hidden',false); $('#bm-retry').prop('hidden',true); if (!keepFeedback) $('#bm-feedback').prop('hidden',true);
     try {
       const query = {q:$('#bm-search').val().trim(),status:$('#bm-state').val(),page,limit:24};
@@ -409,7 +412,7 @@ $(async function () {
       }
       const outside = !options?.approved && Boolean(selected) && !records.some(record => String(record[idKey()]) === selected);
       $('#bm-selection-note').text(mobile() ? 'This linked or saved record is not in the current list. Back to queue returns to that list.' : 'This linked or saved record is not in the current list. Choose a card to return to it.').prop('hidden',!outside);
-      const box = $('#bm-queue-list').empty(); $('#queue-count').text(tab === 'reports' && photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
+      const box = $('#bm-queue-list').removeAttr('aria-busy').empty(); $('#queue-count').text(tab === 'reports' && photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
       records.forEach(record => {
         const id = String(record[idKey()]), code = tab === 'claims' ? record.claim_status : tab === 'reports' ? record.status_code : record.handover_status;
         const label = tab === 'claims' ? U.claimNames[code] : tab === 'reports' ? U.statusNames[code] : U.pickupNames[code];

@@ -18,7 +18,7 @@ $(async function(){
   if(page==='item')$('#item-back').attr('href',backHref).on('click',()=>{if(itemReturn)U.popItemReturn();else if(listReturn)U.markReturn();}).find('span').text(backLabel);
   // First load shows skeleton cards in an empty results grid; later loads keep the current cards (dimmed, aria-busy)
   // until the new ones arrive. Either way the status text stays for screen readers only, so nothing is pushed down.
-  function loading(value){const note=$('#page-loading').prop('hidden',!value),grid=note.nextAll('.discovery-grid').first();$('.skeleton-card').remove();note.removeClass('has-skeleton');grid.removeAttr('aria-busy');if(value&&grid.length){if(!grid.children().length)grid.append(U.skeleton(innerWidth>=1280?8:innerWidth>=680?6:2));else grid.attr('aria-busy','true');note.addClass('has-skeleton');}}
+  function loading(value){const note=$('#page-loading').prop('hidden',!value),grid=note.nextAll('.discovery-grid').first(),feed=$('#notification-results');$('.skeleton-card').remove();note.removeClass('has-skeleton');grid.removeAttr('aria-busy');feed.removeAttr('aria-busy');if(value&&grid.length){if(!grid.children().length)grid.append(U.skeleton(innerWidth>=1280?8:innerWidth>=680?6:2));else grid.attr('aria-busy','true');note.addClass('has-skeleton');}else if(value&&feed.length&&feed.children().length){feed.attr('aria-busy','true');note.addClass('has-skeleton');}}
   function bindRetry(load){$('#retry-page').off('click.student').on('click.student',()=>load());}
   // A missing or deleted record cannot be fixed by retrying, so offer a single clear way out instead.
   function showMissing(title='Report not found',detail='It may have been deleted, or the link is incomplete.'){
@@ -911,6 +911,9 @@ $(async function(){
   async function homeDiscovery(){
     if(app.state.user?.role!=='STUDENT')return;
     U.trackReturn('home','Back to Home');
+    const homeGrid=$('#home-reports');
+    if(!homeGrid.children().length)homeGrid.append(U.skeleton(innerWidth>=680?4:2));
+    $('#home-discovery').prop('hidden',false);
     try{
       const [data,claims,matches]=await Promise.all([
         get('items.php',{limit:4,active:'1'}),
