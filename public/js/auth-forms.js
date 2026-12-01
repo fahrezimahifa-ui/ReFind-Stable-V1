@@ -119,4 +119,20 @@
       }).observe(confirmError, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
     }
   }
+  // Motion batch 3: mirror pinned auth/account submit-saving states onto aria-busy for the CSS spinner.
+  function mirrorBusy(btnId, busyText, fieldsetId) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    const fs = fieldsetId ? document.getElementById(fieldsetId) : null;
+    const sync = () => {
+      const busy = (fs ? fs.disabled : btn.disabled) && btn.textContent.trim() === busyText;
+      if (busy) btn.setAttribute('aria-busy', 'true');
+      else btn.removeAttribute('aria-busy');
+    };
+    new MutationObserver(sync).observe(btn, { attributes: true, attributeFilter: ['disabled'], childList: true, characterData: true, subtree: true });
+    if (fs) new MutationObserver(sync).observe(fs, { attributes: true, attributeFilter: ['disabled'] });
+  }
+  if (page === 'login') mirrorBusy('login-submit', 'Signing in…');
+  if (page === 'register') mirrorBusy('register-submit', 'Creating account…');
+  if (page === 'settings') mirrorBusy('password-save', 'Updating…', 'password-fields');
 })();

@@ -34,10 +34,10 @@ $(async function(){
   $('[data-close-dialog]').on('click',function(){this.closest('dialog').close();});
   $('dialog').on('close',()=>{if(dialogTrigger&&document.contains(dialogTrigger))dialogTrigger.focus();});
   function requestDelete(id,load,trigger){deleteId=id;deleteLoad=load;dialogTrigger=trigger;document.querySelector('#confirm-dialog').showModal();}
-  $('#confirm-delete').on('click',async function(){if(!deleteId)return;const button=$(this).prop('disabled',true).text('Deleting…');try{await app.request('items.php',{action:'delete',id:deleteId});document.querySelector('#confirm-dialog').close();if(page==='item'){U.flash('Report deleted.');location.replace(app.base+'my-reports.html');}else{await deleteLoad();U.notify('Report deleted.');}await shell.refreshUnread();}catch(e){U.showError(e);document.querySelector('#confirm-dialog').close();}finally{button.prop('disabled',false).text('Delete report');}});
+  $('#confirm-delete').on('click',async function(){if(!deleteId)return;const button=$(this).prop('disabled',true).attr('aria-busy','true').text('Deleting…');try{await app.request('items.php',{action:'delete',id:deleteId});document.querySelector('#confirm-dialog').close();if(page==='item'){U.flash('Report deleted.');location.replace(app.base+'my-reports.html');}else{await deleteLoad();U.notify('Report deleted.');}await shell.refreshUnread();}catch(e){U.showError(e);document.querySelector('#confirm-dialog').close();}finally{button.prop('disabled',false).removeAttr('aria-busy').text('Delete report');}});
   let withdrawTarget=null;
   function requestWithdraw(itemId,after,trigger){withdrawTarget={itemId,after};dialogTrigger=trigger;document.querySelector('#withdraw-dialog').showModal();}
-  $('#confirm-withdraw').on('click',async function(){if(!withdrawTarget)return;const button=$(this).prop('disabled',true).text('Withdrawing…');try{await app.request('claims.php',{action:'withdraw',itemId:withdrawTarget.itemId});document.querySelector('#withdraw-dialog').close();await withdrawTarget.after();U.notify('Claim withdrawn. You can claim this item again later while it is still available.');await shell.refreshUnread();}catch(e){document.querySelector('#withdraw-dialog').close();U.showError(e);}finally{button.prop('disabled',false).text('Withdraw claim');}});
+  $('#confirm-withdraw').on('click',async function(){if(!withdrawTarget)return;const button=$(this).prop('disabled',true).attr('aria-busy','true').text('Withdrawing…');try{await app.request('claims.php',{action:'withdraw',itemId:withdrawTarget.itemId});document.querySelector('#withdraw-dialog').close();await withdrawTarget.after();U.notify('Claim withdrawn. You can claim this item again later while it is still available.');await shell.refreshUnread();}catch(e){document.querySelector('#withdraw-dialog').close();U.showError(e);}finally{button.prop('disabled',false).removeAttr('aria-busy').text('Withdraw claim');}});
 
   async function discovery(){
     const exploreStatuses=[{code:'AVAILABLE',name:'Available to claim'},...refs.statuses.filter(s=>!['RESOLVED','UNCLAIMED_CLOSED'].includes(s.code))];
@@ -414,7 +414,7 @@ $(async function(){
       sending=true;
       $('#report-fields').prop('disabled',true);
       busy();
-      $('#report-submit').text('Saving…');
+      $('#report-submit').attr('aria-busy','true').text('Saving…');
       try{
         const result=await app.request('items.php',form);
         U.flash(existing?'Report changes saved.':type==='FOUND'?'Report submitted. ReFind suggests it to students with similar Lost reports.':'Report submitted. We will notify you about possible matches.');
@@ -431,7 +431,7 @@ $(async function(){
         sending=false;
         $('#report-fields').prop('disabled',false);
         busy();
-        $('#report-submit').text(existing?'Save report changes':'Submit report');
+        $('#report-submit').removeAttr('aria-busy').text(existing?'Save report changes':'Submit report');
       }
     });
     $('#report-form').prop('hidden',false);
@@ -550,7 +550,7 @@ $(async function(){
       upload.append(form,'ownershipPhotos');
       sending=true;
       $('#claim-fields').prop('disabled',true);
-      $('#claim-submit').prop('disabled',true).text('Submitting…');
+      $('#claim-submit').prop('disabled',true).attr('aria-busy','true').text('Submitting…');
       try{
         const result=await app.request('claims.php',form);
         U.flash(own?'Claim resubmitted for review. You will get a notification when Building Management decides.':'Claim submitted. You will get a notification when Building Management decides.');
@@ -565,7 +565,7 @@ $(async function(){
       }finally{
         sending=false;
         $('#claim-fields').prop('disabled',false);
-        $('#claim-submit').prop('disabled',false).text(submitLabel);
+        $('#claim-submit').prop('disabled',false).removeAttr('aria-busy').text(submitLabel);
       }
     });
     const guard=U.guardUnsaved('#claim-form',()=>upload.files.length);
@@ -873,7 +873,7 @@ $(async function(){
         if(restore){U.focusRecord(box.find('[data-notification-id="'+restore+'"] .notification-title')[0]||box[0]);restore=null;}
       }catch(e){failed(e);}
     }
-    $('#mark-all-read').on('click',async function(){const button=$(this).prop('disabled',true);try{const result=await app.request('notifications.php',{action:'read_all'});shell.setUnread(result.unread_count);await load(currentPage);U.notify('All notifications are marked as read.');$('#shell-feedback').trigger('focus');}catch(e){U.showError(e);}finally{button.prop('disabled',false);}});
+    $('#mark-all-read').on('click',async function(){const button=$(this).prop('disabled',true).attr('aria-busy','true').text('Marking…');try{const result=await app.request('notifications.php',{action:'read_all'});shell.setUnread(result.unread_count);await load(currentPage);U.notify('All notifications are marked as read.');$('#shell-feedback').trigger('focus');}catch(e){U.showError(e);}finally{button.prop('disabled',false).removeAttr('aria-busy').text('Mark all as read');}});
     $('[data-note-filter]').on('click',function(){filter=$(this).attr('data-note-filter');restore=null;load(1);});
     bindRetry(load);await load();
   }

@@ -608,7 +608,7 @@ $(async function () {
     saving = true;
     $('#operation-fields').prop('disabled',true);
     $('#operation-submit,[data-close-operation],[data-logout]').prop('disabled',true);
-    $('#operation-submit').text('Saving…');
+    $('#operation-submit').attr('aria-busy','true').text('Saving…');
     try {
       const result = await app.request(endpoint,values);
       const doneOp = operation;
@@ -651,7 +651,7 @@ $(async function () {
       saving = false;
       if (next) next.prop('disabled',false);
       $('#operation-fields').prop('disabled',false);
-      $('#operation-submit').prop('disabled',needsConfirm(action) && !$('#operation-confirm').prop('checked')).text(labels[action]);
+      $('#operation-submit').removeAttr('aria-busy').prop('disabled',needsConfirm(action) && !$('#operation-confirm').prop('checked')).text(labels[action]);
       $('[data-close-operation],[data-logout]').prop('disabled',false);
     }
   });

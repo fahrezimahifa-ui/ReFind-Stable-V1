@@ -1025,3 +1025,20 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
   }
   @keyframes refind-list-in{from{opacity:0}}
 }
+
+/* ---- Motion batch 3: tactile button press dip (.98) and CSS saving spinner on aria-busy buttons. ---- */
+.btn[aria-busy="true"]{cursor:wait}
+@media(prefers-reduced-motion:no-preference){
+  .btn{transition:transform var(--motion-fast) var(--motion-ease),background-color 120ms ease,border-color 120ms ease,color 120ms ease,box-shadow 120ms ease}
+  .btn:not(:disabled):not(.disabled):active{transform:scale(.98)}
+  .btn[aria-busy="true"]{gap:8px}
+  .btn[aria-busy="true"]:not(.profile-name-save):not(.avatar-stage-save)::before{
+    content:"";flex:none;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+    animation:refind-spin 650ms linear infinite;
+  }
+  .profile-name-save[aria-busy="true"]::before,.avatar-stage-save[aria-busy="true"]::before{
+    width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+    background:none;-webkit-mask:none;mask:none;animation:refind-spin 650ms linear infinite;
+  }
+  @keyframes refind-spin{to{transform:rotate(360deg)}}
+}

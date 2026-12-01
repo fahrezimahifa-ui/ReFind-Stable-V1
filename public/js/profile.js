@@ -90,4 +90,12 @@
       if(nameError.textContent!==next)nameError.textContent=next;
     }).observe(nameError,{attributes:true,attributeFilter:['hidden'],childList:true,characterData:true,subtree:true});
   }
+
+  // Motion batch 3: reflect pinned account-ui.js saving state with aria-busy for the CSS spinner.
+  const saveBtn=$id('profile-save'),profileFields=$id('profile-fields');
+  if(saveBtn&&profileFields){
+    const syncSaveBusy=()=>{const busy=profileFields.disabled&&saveBtn.textContent.trim()==='Saving…';if(busy)saveBtn.setAttribute('aria-busy','true');else saveBtn.removeAttribute('aria-busy');};
+    new MutationObserver(syncSaveBusy).observe(saveBtn,{childList:true,characterData:true,subtree:true});
+    new MutationObserver(syncSaveBusy).observe(profileFields,{attributes:true,attributeFilter:['disabled']});
+  }
 })();
