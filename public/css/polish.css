@@ -1066,3 +1066,10 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
     @keyframes refind-progress-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
   }
 }
+
+/* ---- Motion batch 3: single count pulse (1 -> 1.12 -> 1, 300ms) when unread or tab counts change. ---- */
+.tab-count:not(:empty){display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+  .is-count-pulse{animation:refind-count-pulse 300ms var(--motion-ease)}
+  @keyframes refind-count-pulse{0%{transform:scale(1)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
+}

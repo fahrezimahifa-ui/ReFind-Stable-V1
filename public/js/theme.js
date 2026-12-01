@@ -3,7 +3,7 @@
   const root=document.documentElement,themeKey='refind-theme',motionKey='refind-motion';
   const system=matchMedia('(prefers-color-scheme: dark)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const transparency=matchMedia('(prefers-reduced-transparency: reduce)'),forced=matchMedia('(forced-colors: active)');
-  const pageEntryKey='refind-page-entry',loggedOutKey='refind-logged-out';
+  const pageEntryKey='refind-page-entry',loggedOutKey='refind-logged-out',countsKey='refind-counts';
   const destinations=new Set(['/', '/index.html', '/browse.html', '/item.html', '/report.html',
     '/claim.html', '/my-reports.html', '/admin.html', '/history.html', '/notifications.html',
     '/profile.html', '/settings.html']);
@@ -56,6 +56,7 @@
     try{
       if(logoutIntentAt&&Date.now()-logoutIntentAt<15000){
         sessionStorage.setItem(loggedOutKey,'1');
+        sessionStorage.removeItem(countsKey);
       }
       if(pageEntryIntent&&pageEntryIntent.expires>=Date.now()){
         sessionStorage.setItem(pageEntryKey,JSON.stringify(pageEntryIntent));
@@ -152,7 +153,46 @@
     render();
     initTabPills();
     initToast();
+    initCountPulse();
   });
+  function initCountPulse(){
+    const page=document.body?.dataset.page||'';
+    if(page==='login'||page==='register'){try{sessionStorage.removeItem(countsKey);}catch(_){}return;}
+    function pulseEl(el){
+      if(reduced.matches||!el||el.hidden)return;
+      el.classList.remove('is-count-pulse');void el.offsetWidth;
+      el.classList.add('is-count-pulse');
+      el.addEventListener('animationend',()=>el.classList.remove('is-count-pulse'),{once:true});
+    }
+    function checkCount(key,value,els){
+      if(value===null||value===undefined||value==='')return;
+      const str=String(value);let map={};
+      try{map=JSON.parse(sessionStorage.getItem(countsKey)||'{}')||{};}catch(_){}
+      const hasPrev=Object.prototype.hasOwnProperty.call(map,key),prev=map[key];
+      map[key]=str;
+      try{sessionStorage.setItem(countsKey,JSON.stringify(map));}catch(_){}
+      if(hasPrev&&prev!==str)els.forEach(pulseEl);
+    }
+    const navUnread=document.getElementById('nav-unread'),menuUnread=document.getElementById('menu-unread');
+    const shellBadges=[navUnread,menuUnread].filter(Boolean);
+    if(shellBadges.length){
+      const readShell=()=>checkCount('shell-unread',(navUnread||menuUnread).getAttribute('data-count'),shellBadges);
+      const signedIn=!(document.getElementById('account-disclosure')?.hidden);
+      if(signedIn)readShell();
+      new MutationObserver(readShell).observe(navUnread||menuUnread,{attributes:true,attributeFilter:['data-count']});
+    }
+    document.querySelectorAll('.tab-count,.bm-tab-badge').forEach((el,idx)=>{
+      const isBm=el.classList.contains('bm-tab-badge');
+      const key=(isBm?'bm:':'tab:')+(el.dataset.tabCount||el.id||idx);
+      const read=()=>{
+        if(isBm&&el.hidden)return;
+        const m=(el.textContent||'').trim().match(/^\d+/);
+        if(m)checkCount(key,m[0],[el]);
+      };
+      new MutationObserver(read).observe(el,{attributes:true,attributeFilter:['hidden'],childList:true,characterData:true,subtree:true});
+      read();
+    });
+  }
   function initToast(){
     const el=document.getElementById('shell-feedback');
     if(!el)return;
