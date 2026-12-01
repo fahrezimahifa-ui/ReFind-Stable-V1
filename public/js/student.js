@@ -103,7 +103,15 @@ $(async function(){
   const actorNames={you:'You',building_management:'Building Management',reporter:'Reporter',student:'A student',system:'ReFind'};
   const stepOf=code=>journeySteps.findIndex(step=>step.codes.includes(code));
   function relativeTime(value){const seconds=(new Date(value)-Date.now())/1000,format=new Intl.RelativeTimeFormat('en',{numeric:'auto'});if(Math.abs(seconds)<45)return 'Just now';for(const [limit,unit,size] of [[3600,'minute',60],[86400,'hour',3600],[604800,'day',86400],[2629800,'week',604800],[31557600,'month',2629800]])if(Math.abs(seconds)<limit)return format.format(Math.round(seconds/size),unit).replace(/^./,c=>c.toUpperCase());return format.format(Math.round(seconds/31557600),'year').replace(/^./,c=>c.toUpperCase());}
-  function renderJourney(item,linkedClaim=null,ownSuggestedFound=null){
+  function animateProgressFill(list,animate){
+    list.toggleClass('is-progress-fill',Boolean(animate));
+    if(!animate)return;
+    const filled=list.children('.journey-step').filter((i,el)=>i>0&&(el.classList.contains('is-done')||el.classList.contains('is-current')));
+    if(!filled.length){list.removeClass('is-progress-fill');return;}
+    const dur=Math.max(60,Math.round(300/filled.length));
+    filled.each((k,el)=>{el.style.setProperty('--step-dur',dur+'ms');el.style.setProperty('--step-delay',(k*dur)+'ms');});
+  }
+  function renderJourney(item,linkedClaim=null,ownSuggestedFound=null,animate=false){
     const underReview=item.status_code==='UNDER_REVIEW';
     const stepsData=underReview?journeySteps.map((step,index)=>index===1?{label:'Under review',help:'Building Management is checking this report',codes:['UNDER_REVIEW']}:step):journeySteps;
     const current=underReview?1:Math.max(0,stepOf(item.status_code)),closed=item.status_code==='UNCLAIMED_CLOSED',visited=new Set([0,...item.history.map(event=>stepOf(event.status_code)).filter(idx=>idx>=0)]);
@@ -115,6 +123,7 @@ $(async function(){
       if(state==='current')entry.attr('aria-current','step').append($('<span>').addClass('journey-now').attr('aria-hidden','true').text('Now'));
       steps.append(entry);
     });
+    animateProgressFill(steps,animate);
     const step=journeyNext(item,linkedClaim,ownSuggestedFound);
     $('#journey-note').text(step?.text||'').prop('hidden',!step);
     if(step?.href)$('#journey-note').append(' ',$('<a>').addClass('text-link').attr('href',step.href).text(step.label));
@@ -158,7 +167,7 @@ $(async function(){
     }
   }
   async function itemDetail(){
-    const id=params.get('id');let item,photoIndex=0;
+    const id=params.get('id');let item,photoIndex=0,journeyAnimated=false;
     if(!validId(id)){showMissing();return;}
     const navOrigin=!fromNotifications&&!itemReturn&&!listReturn&&document.referrer&&(()=>{try{return new URL(document.referrer).pathname.endsWith('report.html');}catch{return false;}})()?'my-reports':itemOriginKey;
     const syncItemNav=origin=>{const target={'my-reports':'[data-main-nav="my-reports"]','claim-detail':'[data-main-nav="my-reports"]',history:'[data-main-nav="history"]',notifications:'[data-main-nav="notifications"]',home:'#nav-home',admin:'#nav-home'}[origin]||'[data-main-nav="browse"]';$('#nav-home,[data-main-nav]').removeAttr('aria-current');$(target).attr('aria-current','page');};
@@ -225,7 +234,8 @@ $(async function(){
       if(!staffReportsUnavailable&&app.state.user?.role==='BUILDING_MANAGEMENT')actions.append(U.navAction('Open in Review Queue',app.base+'admin.html?tab=reports&report='+encodeURIComponent(id)));
       if(item.matched_item_id){notice.append($('<p>').text('Linked to a verified matching report.'),U.navAction('Open linked report',U.itemUrl(item.matched_item_id))).prop('hidden',false);}
       if(['RESOLVED','UNCLAIMED_CLOSED'].includes(item.status_code))note('This report is read-only and no longer receives claims.');
-      renderJourney(item,linkedClaim,ownSuggestedFound);
+      renderJourney(item,linkedClaim,ownSuggestedFound,!journeyAnimated);
+      journeyAnimated=true;
       $('#match-section')[isReporter&&item.item_type==='LOST'&&item.matches.length?'insertBefore':'insertAfter']('.journey-section').prop('hidden',!item.matches.length);$('#item-matches').empty();
       const matches=[...(item.matches||[])].sort((a,b)=>(a.own_claim?.claim_status==='REJECTED'?1:0)-(b.own_claim?.claim_status==='REJECTED'?1:0));
       const sameScore=new Set(matches.map(match=>match.match_score)).size<=1;
@@ -662,7 +672,7 @@ $(async function(){
     }
     // Claim progress, drawn with the item page's journey styles: Submitted, Under review, Approved, Ready for pickup,
     // Returned. More info, Rejected and Withdrawn replace the step where the claim stopped.
-    function claimSteps(claim,view){
+    function claimSteps(claim,view,animate=false){
       const steps=[{label:'Submitted',help:'You sent ownership details'},{label:'Under review',help:'Building Management compares the details'},{label:'Approved',help:'Ownership verified'},{label:'Ready for pickup',help:'Collect it at the agreed time'},{label:'Returned',help:'Back with you'}];
       const status=claim.claim_status;let current=1,closedAt=-1;
       if(view.returned)current=4;else if(view.scheduled)current=3;else if(status==='APPROVED')current=2;
@@ -676,15 +686,16 @@ $(async function(){
         if(state==='current')entry.attr('aria-current','step').append($('<span>').addClass('journey-now').attr('aria-hidden','true').text('Now'));
         list.append(entry);
       });
+      animateProgressFill(list,animate);
       return list;
     }
-    function claimDetailParts(claim,pickup,item,reload){
+    function claimDetailParts(claim,pickup,item,reload,animateSteps=false){
       const view=claimView(claim,pickup),display=U.titleParts(claim.title).display,canResubmit=!claimsReadOnly&&claim.can_resubmit;
       const panel=(name,title)=>$('<section>').addClass('detail-card claim-panel '+name).append(title?$('<h2>').addClass('claim-panel-title').text(title):null);
       const lateJump=view.late?$('<p>').addClass('claim-status-line is-late').append('Pickup time passed · ',refs.pickup_desk?$('<a>').addClass('claim-desk-jump').attr('href','#claim-desk').text('contact Building Management'):'contact Building Management'):null;
       const status=panel('claim-status-panel').append(
         $('<div>').addClass('claim-status-head').append(U.stateChip(view.code,view.label),$('<p>').addClass('claim-dates').text('Submitted '+U.date(claim.created_at,true))),
-        claimSteps(claim,view),
+        claimSteps(claim,view,animateSteps),
         // Non-overdue pickup details live once in the Pickup panel; keep only the overdue alert anchored to the desk card.
         lateJump);
       const itemPanel=panel('claim-item-panel').append(claimMedia(item,'claim-item-media'),$('<div>').addClass('claim-item-body').append(
@@ -736,6 +747,7 @@ $(async function(){
     }
     async function claimDetail(id){
       const box=$('#claim-detail'),listReturn=U.returnTarget();
+      let stepsAnimated=false;
       // Back returns to the exact place in My Activity when the claim was opened from it in this tab.
       if(listReturn?.key==='my-reports')$('#claim-back').attr('href',listReturn.url).on('click',()=>U.markReturn());
       // Item and claim-edit pages opened from here say "Back to claim"; the list's own return point survives browser Back.
@@ -746,7 +758,8 @@ $(async function(){
         let pickup=null;
         if(!handoversUnavailable){let pickupPage=1,pickups;do{pickups=await get('handovers.php',{page:pickupPage,limit:48});pickup=pickups.handovers.find(h=>h.claim_id===claim.claim_id)||null;pickupPage++;}while(!pickup&&pickupPage<=pickups.pages);}
         let item=null;try{item=(await get('items.php',{id:claim.item_id})).item;}catch(e){if(![403,404].includes(e.status))throw e;}
-        box.empty().append(claimDetailParts(claim,pickup,item,render)).prop('hidden',false).removeAttr('aria-busy');
+        box.empty().append(claimDetailParts(claim,pickup,item,render,!stepsAnimated)).prop('hidden',false).removeAttr('aria-busy');
+        stepsAnimated=true;
         document.title=U.titleParts(claim.title).display+' · Your claim · ReFind';
         loading(false);document.body.dataset.ready='true';
       }catch(e){box.removeAttr('aria-busy');

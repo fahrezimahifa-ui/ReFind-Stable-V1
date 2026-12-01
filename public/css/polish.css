@@ -1042,3 +1042,27 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
   }
   @keyframes refind-spin{to{transform:rotate(360deg)}}
 }
+
+/* ---- Motion batch 3: progress line fill (300ms scaleX/scaleY once on page open) for item journey and claim steps. ---- */
+@media(prefers-reduced-motion:no-preference){
+  .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::before{
+    border-top-style:dashed;border-top-color:var(--line);
+  }
+  .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::after{
+    content:"";position:absolute;top:10px;left:calc(-50% + 16px);right:calc(50% + 16px);height:2px;
+    background:var(--primary);transform-origin:left center;pointer-events:none;
+    animation:refind-progress-x var(--step-dur,300ms) var(--motion-ease) var(--step-delay,0ms) both;
+  }
+  .journey-steps.is-progress-fill>.journey-step.is-closed.is-current:not(:first-child)::after{background:var(--muted)}
+  @keyframes refind-progress-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @media(max-width:519px){
+    .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::before{
+      border-top:0;border-left-style:dashed;border-left-color:var(--line);
+    }
+    .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::after{
+      top:calc(-50% + 14px);bottom:calc(50% + 14px);left:10px;right:auto;width:2px;height:auto;
+      transform-origin:center top;animation-name:refind-progress-y;
+    }
+    @keyframes refind-progress-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  }
+}
