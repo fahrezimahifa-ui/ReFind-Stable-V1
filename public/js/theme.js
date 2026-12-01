@@ -7,13 +7,13 @@
   const destinations=new Set(['/', '/index.html', '/browse.html', '/item.html', '/report.html',
     '/claim.html', '/my-reports.html', '/admin.html', '/history.html', '/notifications.html',
     '/profile.html', '/settings.html']);
-  const entryLifetime=2000;
+  const entryLifetime=2000,hasViewTransitions='CSSViewTransitionRule' in window;
   let pageEntryIntent=null,logoutIntentAt=0;
 
   function pageLocation(url){return url.pathname+url.search;}
   function rememberPageEntry(href){
     pageEntryIntent=null;
-    if(devicePaused()||document.body?.dataset.requiresAuth!=='true')return;
+    if(hasViewTransitions||devicePaused()||document.body?.dataset.requiresAuth!=='true')return;
     const from=new URL(location.href),to=new URL(href,from);
     if(to.origin!==from.origin||to.hash||!destinations.has(to.pathname.toLowerCase())||
        pageLocation(from)===pageLocation(to))return;
@@ -23,7 +23,7 @@
     try{
       const raw=sessionStorage.getItem(pageEntryKey);
       sessionStorage.removeItem(pageEntryKey);
-      if(!raw||devicePaused()||document.hidden)return;
+      if(hasViewTransitions||!raw||devicePaused()||document.hidden)return;
       const navigation=performance.getEntriesByType('navigation')[0];
       if(navigation?.type!=='navigate'||navigation.redirectCount||!document.referrer)return;
       const intent=JSON.parse(raw);

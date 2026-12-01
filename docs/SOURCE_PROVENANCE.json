@@ -44,8 +44,8 @@
   },
   "adapted_assets": {
     "js/theme.js": {
-      "sha256": "e623e3f6192fe39501cdb5aa0fd4b40f6b265ea37b9cdce2151458518e35cbef",
-      "reason": "Port ReFind-Test page entrance intent on signed-in native navigations, with device reduced-motion and navigation history exclusions. Walkthrough fixes batch 4 (UX-04): record short-lived sessionStorage logout flag on [data-logout] pagehide for Login sign-out confirmation."
+      "sha256": "b11a15d907b1d44a741498182e19f13862fcd79da202384b820cc9db8cec48b8",
+      "reason": "Port ReFind-Test page entrance intent on signed-in native navigations, with device reduced-motion and navigation history exclusions. Walkthrough fixes batch 4 (UX-04): record short-lived sessionStorage logout flag on [data-logout] pagehide for Login sign-out confirmation. Motion batch 2: skip the 1.1.1 page entrance when CSSViewTransitionRule is supported, keeping it as fallback in other browsers."
     },
     "js/bm.js": {
       "sha256": "93aacae52dade2db3b671b3273a955e7c8cb01e24c53f109a5ab9d129ceeeb8d",
