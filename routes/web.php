@@ -14,6 +14,7 @@ use App\Http\Controllers\VisualSearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PageController::class, 'show'])->defaults('legacy_methods', ['GET', 'HEAD']);
+Route::get('/speculation-rules.json', [PageController::class, 'speculationRules'])->defaults('legacy_methods', ['GET', 'HEAD']);
 Route::get('/{page}', [PageController::class, 'show'])->where('page', '(?i:(?:index|login|register|browse|item|report|claim|my-reports|admin|history|notifications|profile|settings)\.html)')->defaults('legacy_methods', ['GET', 'HEAD']);
 $api = function (string $path, array $methods, array $action, string $access = 'none') {
     $r = Route::match($methods, '/api/'.$path, $action)->defaults('legacy_methods', $methods)->defaults('access', $access);
