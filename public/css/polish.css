@@ -9,8 +9,9 @@
   --skeleton-base:#e8edf6; --skeleton-shine:#f5f7fc;
   --motion-ease:cubic-bezier(.2,.7,.25,1);
   --motion-fast:150ms; --motion-base:200ms; --motion-slow:250ms;
+  --vt-out:120ms; --vt-in:180ms;
 }
-@media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms}}
+@media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms;--vt-out:96ms;--vt-in:144ms}}
 :root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
 @media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel)}}
 
@@ -884,4 +885,21 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 /* ---- Motion batch 2: server-rendered desktop navigation visible at first paint (phones stay hidden until opened). ---- */
 @media(min-width:1000px){
   .app-nav>.nav-content[hidden]{display:flex!important}
+}
+
+/* ---- Motion batch 2: cross-document View Transitions (only when motion is allowed). ---- */
+@media(prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  .app-header{view-transition-name:app-header}
+  #main-content{view-transition-name:page}
+  ::view-transition-group(app-header){z-index:2;animation-duration:0s}
+  ::view-transition-old(app-header){animation:none;opacity:0}
+  ::view-transition-new(app-header){animation:none;mix-blend-mode:normal}
+  ::view-transition-group(page){z-index:1;animation:none}
+  ::view-transition-old(page),::view-transition-new(page){height:auto;overflow:clip}
+  ::view-transition-old(page){animation:refind-vt-out var(--vt-out) var(--motion-ease) both}
+  ::view-transition-new(page){animation:refind-vt-in var(--vt-in) var(--motion-ease) both}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:var(--vt-in);animation-timing-function:var(--motion-ease)}
+  @keyframes refind-vt-out{from{opacity:1}to{opacity:0}}
+  @keyframes refind-vt-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 }
