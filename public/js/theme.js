@@ -207,14 +207,15 @@
     const el=document.getElementById('shell-feedback');
     if(!el)return;
     const DURATION=4000;
-    let hideTimer=0,fadeTimer=0,remaining=DURATION,startedAt=0,hovered=false,focused=false,ownChange=false;
+    let hideTimer=0,fadeTimer=0,remaining=DURATION,startedAt=0,hovered=false,focused=false;
     function clearTimers(){clearTimeout(hideTimer);clearTimeout(fadeTimer);hideTimer=fadeTimer=0;}
+    function mutateOwn(fn){fn();mo.takeRecords();}
     function hideNow(){
       clearTimers();
       if(el.hidden)return;
-      if(reduced.matches){ownChange=true;el.classList.remove('is-hiding');el.hidden=true;ownChange=false;return;}
-      ownChange=true;el.classList.add('is-hiding');ownChange=false;
-      fadeTimer=setTimeout(()=>{fadeTimer=0;if(!el.classList.contains('is-hiding'))return;ownChange=true;el.hidden=true;el.classList.remove('is-hiding');ownChange=false;},180);
+      if(reduced.matches){mutateOwn(()=>{el.classList.remove('is-hiding');el.hidden=true;});return;}
+      mutateOwn(()=>el.classList.add('is-hiding'));
+      fadeTimer=setTimeout(()=>{fadeTimer=0;if(!el.classList.contains('is-hiding'))return;mutateOwn(()=>{el.hidden=true;el.classList.remove('is-hiding');});},180);
     }
     function arm(ms){
       clearTimers();
@@ -228,9 +229,8 @@
       clearTimers();
     }
     function sync(){
-      if(ownChange)return;
       clearTimers();
-      if(el.classList.contains('is-hiding')){ownChange=true;el.classList.remove('is-hiding');ownChange=false;}
+      if(el.classList.contains('is-hiding'))mutateOwn(()=>el.classList.remove('is-hiding'));
       if(el.hidden){remaining=DURATION;return;}
       if(el.classList.contains('success')){remaining=DURATION;arm(remaining);}
     }
@@ -238,7 +238,8 @@
     el.addEventListener('pointerleave',()=>{hovered=false;if(!focused)arm(remaining);});
     el.addEventListener('focusin',()=>{focused=true;pause();});
     el.addEventListener('focusout',()=>{focused=false;if(!hovered)arm(remaining);});
-    new MutationObserver(sync).observe(el,{attributes:true,attributeFilter:['hidden','class'],childList:true,characterData:true,subtree:true});
+    const mo=new MutationObserver(sync);
+    mo.observe(el,{attributes:true,attributeFilter:['hidden','class'],childList:true,characterData:true,subtree:true});
     sync();
   }
   function initTabPills(){
