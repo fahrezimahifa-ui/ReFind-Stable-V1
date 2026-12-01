@@ -952,3 +952,24 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 @media(forced-colors:active){
   .has-tab-pill>.tab-pill{background:Canvas;border:2px solid Highlight}
 }
+
+/* ---- Motion batch 3: dialogs and popovers fade + scale (.98 -> 1) on open and close. ---- */
+@media(prefers-reduced-motion:no-preference){
+  dialog,.bm-person-card[popover]{
+    opacity:0;transform:scale(.98);
+    transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease),overlay var(--motion-base) var(--motion-ease) allow-discrete,display var(--motion-base) var(--motion-ease) allow-discrete;
+  }
+  dialog[open],.bm-person-card:popover-open{opacity:1;transform:scale(1)}
+  .appearance-panel[open]{animation:none}
+  @starting-style{
+    dialog[open],.bm-person-card:popover-open{opacity:0;transform:scale(.98)}
+  }
+  dialog::backdrop{
+    opacity:0;
+    transition:opacity var(--motion-fast) var(--motion-ease),overlay var(--motion-base) var(--motion-ease) allow-discrete,display var(--motion-base) var(--motion-ease) allow-discrete;
+  }
+  dialog[open]::backdrop{opacity:1}
+  @starting-style{
+    dialog[open]::backdrop{opacity:0}
+  }
+}

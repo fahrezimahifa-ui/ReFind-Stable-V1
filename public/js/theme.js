@@ -119,7 +119,7 @@
     const viewport=window.visualViewport,offsetX=viewport?.offsetLeft||0,offsetY=viewport?.offsetTop||0;
     const availableWidth=viewport?.width||innerWidth,availableHeight=viewport?.height||innerHeight;
     const box=toggle.getBoundingClientRect(),header=document.querySelector('.app-header')?.getBoundingClientRect();
-    const width=panel.getBoundingClientRect().width;
+    const width=panel.offsetWidth||panel.getBoundingClientRect().width;
     const top=Math.max(offsetY,box.bottom,header?.bottom||0)+12;
     panel.style.left=Math.max(offsetX+18,Math.min(offsetX+availableWidth-width-18,box.right-width))+'px';
     panel.style.top=top+'px';
