@@ -880,3 +880,8 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .saved-proof-main{display:flex;align-items:center;gap:12px;min-width:0}
 .saved-proof-thumb{flex:none;width:52px;height:52px;border:1px solid var(--line);border-radius:8px;background:var(--media);object-fit:cover}
 .saved-proof-item.is-removed .saved-proof-thumb{opacity:.45;filter:grayscale(.6)}
+
+/* ---- Motion batch 2: server-rendered desktop navigation visible at first paint (phones stay hidden until opened). ---- */
+@media(min-width:1000px){
+  .app-nav>.nav-content[hidden]{display:flex!important}
+}
