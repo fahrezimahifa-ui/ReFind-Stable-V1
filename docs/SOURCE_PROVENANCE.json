@@ -44,8 +44,8 @@
   },
   "adapted_assets": {
     "js/theme.js": {
-      "sha256": "6c310f490fa7adc3c02609d04fe9fbc614846629be9a0e9512ef377d6bea7607",
-      "reason": "Port ReFind-Test page entrance intent on signed-in native navigations, with device reduced-motion and navigation history exclusions. Walkthrough fixes batch 4 (UX-04): record short-lived sessionStorage logout flag on [data-logout] pagehide for Login sign-out confirmation. Motion batch 2: skip the 1.1.1 page entrance when CSSViewTransitionRule is supported, keeping it as fallback in other browsers. Motion batch 2: add DOM-ready sliding pill helper for .type-tabs, #bm-report-type and dynamic .photo-search-toggle groups using MutationObserver and ResizeObserver."
+      "sha256": "225f05dcab7004d560d0a639b420cbe82964d447274757b5fa31f10917cc03b0",
+      "reason": "Port ReFind-Test page entrance intent on signed-in native navigations, with device reduced-motion and navigation history exclusions. Walkthrough fixes batch 4 (UX-04): record short-lived sessionStorage logout flag on [data-logout] pagehide for Login sign-out confirmation. Motion batch 2: skip the 1.1.1 page entrance when CSSViewTransitionRule is supported, keeping it as fallback in other browsers. Motion batch 2: add DOM-ready sliding pill helper for .type-tabs, #bm-report-type and dynamic .photo-search-toggle groups using MutationObserver and ResizeObserver. Motion batch 2 fix: adopt the reduced-motion-guarded @view-transition opt-in early in theme.js so Chrome does not abort cross-document transitions before late stylesheets arrive on single-threaded php -S."
     },
     "js/bm.js": {
       "sha256": "93aacae52dade2db3b671b3273a955e7c8cb01e24c53f109a5ab9d129ceeeb8d",

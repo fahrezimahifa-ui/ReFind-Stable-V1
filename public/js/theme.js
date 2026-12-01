@@ -8,6 +8,10 @@
     '/claim.html', '/my-reports.html', '/admin.html', '/history.html', '/notifications.html',
     '/profile.html', '/settings.html']);
   const entryLifetime=2000,hasViewTransitions='CSSViewTransitionRule' in window;
+  // Opt into cross-document View Transitions in <head> before late stylesheets arrive on single-threaded php -S.
+  if(hasViewTransitions&&'adoptedStyleSheets' in document){
+    try{const vtSheet=new CSSStyleSheet();vtSheet.replaceSync('@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,vtSheet];}catch(_){}
+  }
   let pageEntryIntent=null,logoutIntentAt=0;
 
   function pageLocation(url){return url.pathname+url.search;}
