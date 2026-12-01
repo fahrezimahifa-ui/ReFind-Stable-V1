@@ -903,3 +903,32 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
   @keyframes refind-vt-out{from{opacity:1}to{opacity:0}}
   @keyframes refind-vt-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 }
+
+/* ---- Motion batch 2: desktop nav highlight glide via CSS anchor positioning + View Transitions. ---- */
+.nav-pill{display:none}
+@supports (anchor-name:--a){
+  @media(min-width:1000px){
+    .primary-links{position:relative;isolation:isolate}
+    .primary-links .nav-link{position:relative;z-index:1}
+    .primary-links .nav-link[aria-current="page"]{anchor-name:--nav-current;background:transparent}
+    .primary-links .nav-link[aria-current="page"]:hover{background:transparent}
+    .primary-links:has(.nav-link[aria-current="page"])>.nav-pill{
+      display:block;position:absolute;z-index:0;pointer-events:none;
+      position-anchor:--nav-current;
+      left:anchor(left);top:anchor(top);width:anchor-size(width);height:anchor-size(height);
+      border-radius:10px;background:var(--primary-soft);
+    }
+    @media(prefers-reduced-motion:no-preference){
+      .primary-links:has(.nav-link[aria-current="page"])>.nav-pill{view-transition-name:nav-pill}
+      #nav-home{view-transition-name:nav-link-home}
+      .primary-links [data-main-nav="browse"]{view-transition-name:nav-link-browse}
+      .primary-links [data-main-nav="report"]{view-transition-name:nav-link-report}
+      .primary-links [data-main-nav="my-reports"]{view-transition-name:nav-link-my-reports}
+      .primary-links [data-main-nav="history"]{view-transition-name:nav-link-history}
+      .primary-links [data-main-nav="notifications"]{view-transition-name:nav-link-notifications}
+      ::view-transition-group(nav-pill){z-index:3;animation-duration:var(--motion-base);animation-timing-function:var(--motion-ease);overflow:hidden;border-radius:10px}
+      ::view-transition-old(nav-pill),::view-transition-new(nav-pill){height:100%;width:100%}
+      ::view-transition-group(nav-link-home),::view-transition-group(nav-link-browse),::view-transition-group(nav-link-report),::view-transition-group(nav-link-my-reports),::view-transition-group(nav-link-history),::view-transition-group(nav-link-notifications){z-index:4;animation-duration:var(--motion-fast);animation-timing-function:var(--motion-ease)}
+    }
+  }
+}
