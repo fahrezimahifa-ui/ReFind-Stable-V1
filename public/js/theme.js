@@ -151,7 +151,46 @@
     document.querySelectorAll('[data-motion-choice]').forEach(input=>input.addEventListener('change',()=>setMotion(input.checked)));
     render();
     initTabPills();
+    initToast();
   });
+  function initToast(){
+    const el=document.getElementById('shell-feedback');
+    if(!el)return;
+    const DURATION=4000;
+    let hideTimer=0,fadeTimer=0,remaining=DURATION,startedAt=0,hovered=false,focused=false,ownChange=false;
+    function clearTimers(){clearTimeout(hideTimer);clearTimeout(fadeTimer);hideTimer=fadeTimer=0;}
+    function hideNow(){
+      clearTimers();
+      if(el.hidden)return;
+      if(reduced.matches){ownChange=true;el.classList.remove('is-hiding');el.hidden=true;ownChange=false;return;}
+      ownChange=true;el.classList.add('is-hiding');ownChange=false;
+      fadeTimer=setTimeout(()=>{fadeTimer=0;if(!el.classList.contains('is-hiding'))return;ownChange=true;el.hidden=true;el.classList.remove('is-hiding');ownChange=false;},180);
+    }
+    function arm(ms){
+      clearTimers();
+      if(el.hidden||!el.classList.contains('success')||hovered||focused)return;
+      remaining=Math.max(0,ms);startedAt=Date.now();
+      hideTimer=setTimeout(hideNow,remaining);
+    }
+    function pause(){
+      if(!hideTimer)return;
+      remaining=Math.max(300,remaining-(Date.now()-startedAt));
+      clearTimers();
+    }
+    function sync(){
+      if(ownChange)return;
+      clearTimers();
+      if(el.classList.contains('is-hiding')){ownChange=true;el.classList.remove('is-hiding');ownChange=false;}
+      if(el.hidden){remaining=DURATION;return;}
+      if(el.classList.contains('success')){remaining=DURATION;arm(remaining);}
+    }
+    el.addEventListener('pointerenter',()=>{hovered=true;pause();});
+    el.addEventListener('pointerleave',()=>{hovered=false;if(!focused)arm(remaining);});
+    el.addEventListener('focusin',()=>{focused=true;pause();});
+    el.addEventListener('focusout',()=>{focused=false;if(!hovered)arm(remaining);});
+    new MutationObserver(sync).observe(el,{attributes:true,attributeFilter:['hidden','class'],childList:true,characterData:true,subtree:true});
+    sync();
+  }
   function initTabPills(){
     const sel='.type-tabs,#bm-report-type,.photo-search-toggle',bound=new WeakSet();
     let lastPhotoToggle=null;

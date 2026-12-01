@@ -993,3 +993,22 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
     }
   }
 }
+
+/* ---- Motion batch 3: floating top-centre toasts (#shell-feedback) with zero page movement. ---- */
+#shell-feedback{
+  position:fixed;top:calc(var(--app-header-height,70px) + 10px);left:50%;z-index:1050;
+  width:min(480px,calc(100vw - 2 * var(--page-gutter)));margin:0;
+  transform:translate3d(-50%,0,0);
+  box-shadow:0 14px 34px rgb(15 25 50 / .18),var(--glass-shadow);
+}
+:root[data-theme="dark"] #shell-feedback{box-shadow:0 16px 38px rgb(0 0 0 / .45),var(--glass-shadow)}
+@media(prefers-reduced-motion:no-preference){
+  #shell-feedback:not([hidden]){
+    opacity:1;transform:translate3d(-50%,0,0);
+    transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease);
+  }
+  #shell-feedback.is-hiding{opacity:0;transform:translate3d(-50%,-6px,0);pointer-events:none}
+  @starting-style{
+    #shell-feedback:not([hidden]){opacity:0;transform:translate3d(-50%,-6px,0)}
+  }
+}
