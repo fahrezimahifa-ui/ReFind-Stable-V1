@@ -973,3 +973,23 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
     dialog[open]::backdrop{opacity:0}
   }
 }
+
+/* ---- Motion batch 3: account menu and phone menu fade + 6px drop on open (@starting-style). ---- */
+@media(prefers-reduced-motion:no-preference){
+  #account-menu:not([hidden]){
+    opacity:1;transform:translateY(0);
+    transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease);
+  }
+  @starting-style{
+    #account-menu:not([hidden]){opacity:0;transform:translateY(-6px)}
+  }
+  @media(max-width:999px){
+    .app-nav>.nav-content:not([hidden]){
+      opacity:1;transform:translateY(0);
+      transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease);
+    }
+    @starting-style{
+      .app-nav>.nav-content:not([hidden]){opacity:0;transform:translateY(-6px)}
+    }
+  }
+}
