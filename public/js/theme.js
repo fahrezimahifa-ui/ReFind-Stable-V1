@@ -146,6 +146,71 @@
     document.getElementById('theme-preference')?.addEventListener('change',event=>setPreference(event.target.value));
     document.querySelectorAll('[data-motion-choice]').forEach(input=>input.addEventListener('change',()=>setMotion(input.checked)));
     render();
+    initTabPills();
   });
+  function initTabPills(){
+    const sel='.type-tabs,#bm-report-type,.photo-search-toggle',bound=new WeakSet();
+    let lastPhotoToggle=null;
+    function attach(group){
+      if(!(group instanceof Element)||bound.has(group))return;
+      bound.add(group);
+      const pill=document.createElement('span');
+      pill.className='tab-pill';pill.setAttribute('aria-hidden','true');pill.hidden=true;
+      group.classList.add('has-tab-pill');group.append(pill);
+      let placed=false,lastBox='',raf=0;
+      const isPhotoToggle=group.classList.contains('photo-search-toggle');
+      function apply(x,y,w,h){
+        const key=x.toFixed(2)+','+y.toFixed(2)+','+w.toFixed(2)+','+h.toFixed(2);
+        if(key===lastBox&&!pill.hidden)return;
+        lastBox=key;
+        pill.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
+        pill.style.width=w.toFixed(2)+'px';pill.style.height=h.toFixed(2)+'px';pill.hidden=false;
+      }
+      function place(animate){
+        const active=group.querySelector('button.active,button[aria-pressed="true"]');
+        if(!active||!group.offsetWidth||!group.offsetHeight){
+          pill.hidden=true;placed=false;lastBox='';group.classList.remove('is-tab-pill-ready');return;
+        }
+        const cr=group.getBoundingClientRect(),br=active.getBoundingClientRect();
+        const x=br.left-cr.left-group.clientLeft,y=br.top-cr.top-group.clientTop,w=br.width,h=br.height;
+        const label=active.textContent.trim();
+        if(!placed&&isPhotoToggle&&lastPhotoToggle&&Date.now()-lastPhotoToggle.at<500&&lastPhotoToggle.label!==label&&!reduced.matches){
+          group.classList.remove('is-tab-pill-ready');
+          apply(lastPhotoToggle.x,lastPhotoToggle.y,lastPhotoToggle.w,lastPhotoToggle.h);
+          void pill.offsetWidth;
+          group.classList.add('is-tab-pill-ready');
+          apply(x,y,w,h);placed=true;
+        }else if(!animate||!placed||reduced.matches){
+          group.classList.remove('is-tab-pill-ready');
+          apply(x,y,w,h);placed=true;
+          if(!reduced.matches){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(placed&&!reduced.matches)group.classList.add('is-tab-pill-ready');});}
+        }else{
+          group.classList.add('is-tab-pill-ready');apply(x,y,w,h);
+        }
+        if(isPhotoToggle)lastPhotoToggle={x,y,w,h,label,at:Date.now()};
+      }
+      new MutationObserver(records=>{
+        const btnChanged=records.some(r=>r.target.tagName==='BUTTON');
+        const visChanged=records.some(r=>r.target===group&&r.attributeName==='hidden');
+        if(btnChanged)place(true);else if(visChanged)place(false);
+      }).observe(group,{attributes:true,subtree:true,attributeFilter:['class','aria-pressed','hidden']});
+      if(window.ResizeObserver){
+        const ro=new ResizeObserver(()=>place(false));
+        ro.observe(group);group.querySelectorAll('button').forEach(b=>ro.observe(b));
+      }
+      group.addEventListener('refind:reposition',()=>place(false));
+      place(false);
+    }
+    document.querySelectorAll(sel).forEach(attach);
+    document.fonts?.ready.then(()=>document.querySelectorAll('.has-tab-pill').forEach(g=>g.dispatchEvent(new Event('refind:reposition'))));
+    new MutationObserver(records=>{
+      records.forEach(r=>r.addedNodes.forEach(node=>{
+        if(!(node instanceof Element))return;
+        if(node.matches(sel))attach(node);
+        node.querySelectorAll?.(sel).forEach(attach);
+      }));
+    }).observe(document.body,{childList:true,subtree:true});
+    reduced.addEventListener('change',()=>{if(reduced.matches)document.querySelectorAll('.has-tab-pill').forEach(g=>g.classList.remove('is-tab-pill-ready'));});
+  }
   window.ReFindTheme=Object.freeze({positionHeaderPopup,rememberPageEntry,getPreference:()=>preference||'system',effective,setPreference,getMotion:()=>motion,motionEffective,setMotion});
 })();

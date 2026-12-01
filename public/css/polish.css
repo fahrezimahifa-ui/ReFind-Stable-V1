@@ -932,3 +932,23 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
     }
   }
 }
+
+/* ---- Motion batch 2: sliding pill behind active button in tab groups. ---- */
+.has-tab-pill{position:relative;isolation:isolate}
+.has-tab-pill>button{position:relative;z-index:1}
+.has-tab-pill>.tab-pill{position:absolute;top:0;left:0;z-index:0;pointer-events:none;box-sizing:border-box;border-radius:var(--radius-control);background:var(--primary-soft);border:1px solid var(--primary)}
+.has-tab-pill>.tab-pill[hidden]{display:none}
+.has-tab-pill:not(.report-type-switch):not(.bm-type-filter):not(.photo-search-toggle)>.type-tab.active,
+.has-tab-pill:not(.report-type-switch):not(.bm-type-filter):not(.photo-search-toggle)>.type-tab.active:hover{background:transparent;border-color:transparent}
+.report-type-switch.has-tab-pill>.tab-pill{background:var(--primary);border-color:var(--primary)}
+.report-type-switch.has-tab-pill>.type-tab.active,
+.report-type-switch.has-tab-pill>.type-tab.active:hover{background:transparent;border-color:transparent;color:var(--primary-text)}
+.bm-type-filter.has-tab-pill>.tab-pill,.photo-search-toggle.has-tab-pill>.tab-pill{border:0;border-radius:0;background:var(--primary-soft)}
+.bm-type-filter.has-tab-pill>.bm-type-btn.active,.bm-type-filter.has-tab-pill>.bm-type-btn.active:hover,
+.photo-search-toggle.has-tab-pill>button.active,.photo-search-toggle.has-tab-pill>button.active:hover{background:transparent}
+@media(prefers-reduced-motion:no-preference){
+  .has-tab-pill.is-tab-pill-ready>.tab-pill{transition:transform var(--motion-base) var(--motion-ease),width var(--motion-base) var(--motion-ease)}
+}
+@media(forced-colors:active){
+  .has-tab-pill>.tab-pill{background:Canvas;border:2px solid Highlight}
+}
