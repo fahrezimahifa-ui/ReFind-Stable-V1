@@ -3,7 +3,7 @@
   const root=document.documentElement,themeKey='refind-theme',motionKey='refind-motion';
   const system=matchMedia('(prefers-color-scheme: dark)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const transparency=matchMedia('(prefers-reduced-transparency: reduce)'),forced=matchMedia('(forced-colors: active)');
-  const pageEntryKey='refind-page-entry',loggedOutKey='refind-logged-out',countsKey='refind-counts';
+  const pageEntryKey='refind-page-entry',loggedOutKey='refind-logged-out',countsKey='refind-counts',refsKey='refind-refs-v1';
   const destinations=new Set(['/', '/index.html', '/browse.html', '/item.html', '/report.html',
     '/claim.html', '/my-reports.html', '/admin.html', '/history.html', '/notifications.html',
     '/profile.html', '/settings.html']);
@@ -11,6 +11,9 @@
   // Opt into cross-document View Transitions in <head> before late stylesheets arrive on single-threaded php -S.
   if(hasViewTransitions&&'adoptedStyleSheets' in document){
     try{const vtSheet=new CSSStyleSheet();vtSheet.replaceSync('@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,vtSheet];}catch(_){}
+  }
+  if(hasViewTransitions){
+    window.addEventListener('pagereveal',event=>{if(event.viewTransition){root.dataset.vtActive='';event.viewTransition.finished.finally(()=>{delete root.dataset.vtActive;});}});
   }
   let pageEntryIntent=null,logoutIntentAt=0;
 
@@ -57,6 +60,7 @@
       if(logoutIntentAt&&Date.now()-logoutIntentAt<15000){
         sessionStorage.setItem(loggedOutKey,'1');
         sessionStorage.removeItem(countsKey);
+        sessionStorage.removeItem(refsKey);
       }
       if(pageEntryIntent&&pageEntryIntent.expires>=Date.now()){
         sessionStorage.setItem(pageEntryKey,JSON.stringify(pageEntryIntent));
@@ -79,7 +83,7 @@
 
   function stored(key){try{return localStorage.getItem(key);}catch(_){return null;}}
   function validTheme(value){return value==='light'||value==='dark'?value:null;}
-  let preference=validTheme(stored(themeKey)),motion=stored(motionKey)!=='off';
+  let preference=validTheme(stored(themeKey)),motion=stored(motionKey)==='on';
   function effective(){return preference||(system.matches?'dark':'light');}
   function devicePaused(){return reduced.matches||transparency.matches||forced.matches;}
   function motionEffective(){return motion&&!devicePaused()&&!document.hidden;}
@@ -123,7 +127,7 @@
   document.addEventListener('visibilitychange',render);
   window.addEventListener('storage',event=>{
     if(event.key===themeKey||event.key===null)preference=event.key===null?null:validTheme(event.newValue);
-    if(event.key===motionKey||event.key===null)motion=event.key===null?true:event.newValue!=='off';
+    if(event.key===motionKey||event.key===null)motion=event.key===null?false:event.newValue==='on';
     if(event.key===themeKey||event.key===motionKey||event.key===null)render();
   });
   function positionHeaderPopup(panel,toggle){
@@ -167,7 +171,7 @@
   });
   function initCountPulse(){
     const page=document.body?.dataset.page||'';
-    if(page==='login'||page==='register'){try{sessionStorage.removeItem(countsKey);}catch(_){}return;}
+    if(page==='login'||page==='register'){try{sessionStorage.removeItem(countsKey);sessionStorage.removeItem(refsKey);}catch(_){}return;}
     function pulseEl(el){
       if(reduced.matches||!el||el.hidden)return;
       el.classList.remove('is-count-pulse');void el.offsetWidth;

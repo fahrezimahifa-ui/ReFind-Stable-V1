@@ -16,9 +16,33 @@ $(async function(){
   const backHref=fromNotifications?app.base+'notifications.html?'+new URLSearchParams({...(notificationFilter?{filter:notificationFilter}:{}),page:notificationPage,...(notificationId?{notification:notificationId}:{})}):itemReturn?itemReturn.url:listReturn?listReturn.url:app.base+'browse.html';
   const backLabel=fromNotifications?'Back to Notifications':itemReturn?itemReturn.label:listReturn?listReturn.label:'Back to Explore';
   if(page==='item')$('#item-back').attr('href',backHref).on('click',()=>{if(itemReturn)U.popItemReturn();else if(listReturn)U.markReturn();}).find('span').text(backLabel);
-  // First load shows skeleton cards in an empty results grid; later loads keep the current cards (dimmed, aria-busy)
-  // until the new ones arrive. Either way the status text stays for screen readers only, so nothing is pushed down.
-  function loading(value){const note=$('#page-loading').prop('hidden',!value),grid=note.nextAll('.discovery-grid').first(),feed=$('#notification-results');$('.skeleton-card').remove();note.removeClass('has-skeleton');grid.removeAttr('aria-busy');feed.removeAttr('aria-busy');if(value&&grid.length){if(!grid.children().length)grid.append(U.skeleton(innerWidth>=1280?8:innerWidth>=680?6:2));else grid.attr('aria-busy','true');note.addClass('has-skeleton');}else if(value&&feed.length&&feed.children().length){feed.attr('aria-busy','true');note.addClass('has-skeleton');}}
+  // First load delays skeleton cards by 150 ms so fast loads fade straight into real content without a flash;
+  // later loads keep the current cards (dimmed, aria-busy) until the new ones arrive.
+  let skeletonTimer=0;
+  function loading(value){clearTimeout(skeletonTimer);skeletonTimer=0;const note=$('#page-loading').prop('hidden',!value),grid=note.nextAll('.discovery-grid').first(),feed=$('#notification-results');$('.skeleton-card').remove();note.removeClass('has-skeleton');grid.removeAttr('aria-busy');feed.removeAttr('aria-busy');if(value&&grid.length){note.addClass('has-skeleton');if(!grid.children().length){skeletonTimer=setTimeout(()=>{skeletonTimer=0;if(!$('#page-loading').prop('hidden')&&!grid.children().length)grid.append(U.skeleton(innerWidth>=1280?8:innerWidth>=680?6:2));},150);}else grid.attr('aria-busy','true');}else if(value&&feed.length&&feed.children().length){feed.attr('aria-busy','true');note.addClass('has-skeleton');}}
+  // Overlap initial read-only page fetches with shell.ready so data arrives in the same wave instead of sequentially.
+  const initialFetches={};
+  function startInitialFetches(){
+    if(page==='home'){
+      initialFetches.homeItems=get('items.php',{limit:4,active:'1'}).catch(()=>null);
+    }else if(page==='browse'&&!params.get('category_id')&&!params.get('location_id')&&!params.get('status')){
+      const t=(params.get('type')||'').toUpperCase(),d=params.get('date')||'';
+      initialFetches.browse=get('items.php',{q:(params.get('q')||'').trim(),type:['LOST','FOUND'].includes(t)?t:'',date:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:'',page:validPage(params.get('page')),active:'1'}).catch(()=>null);
+    }else if(page==='history'){
+      const views=['all','returned','unclaimed','lost','found'],t=views.includes(params.get('view'))?params.get('view'):'all';
+      initialFetches.history=get('items.php',{q:(params.get('q')||'').trim(),page:validPage(params.get('page')),closed:'1',...(['lost','found'].includes(t)?{type:t.toUpperCase()}:{}),...(t==='returned'?{status:'RESOLVED'}:{}),...(t==='unclaimed'?{status:'UNCLAIMED_CLOSED'}:{})}).catch(()=>null);
+    }else if(page==='notifications'){
+      const f=params.get('filter')==='unread'?'unread':'';
+      initialFetches.notifications=get('notifications.php',{page:validPage(params.get('page')),limit:24,...(f?{unread:'1'}:{})}).catch(()=>null);
+    }else if(page==='item'&&validId(params.get('id'))){
+      initialFetches.item=get('items.php',{id:params.get('id')}).catch(()=>null);
+    }else if(page==='my-reports'&&!(params.get('claim')!==null&&!params.has('tab'))){
+      const t=['reports','claims','closed'].includes(params.get('tab'))?params.get('tab'):'reports';
+      if(t!=='claims')initialFetches.activityItems=get('items.php',{mine:1,page:validPage(params.get('page')),limit:24,...(t==='closed'?{closed:1}:{active:1})}).catch(()=>null);
+    }
+  }
+  function takePrefetch(key){const p=initialFetches[key]||null;delete initialFetches[key];return p;}
+  startInitialFetches();
   function bindRetry(load){$('#retry-page').off('click.student').on('click.student',()=>load());}
   // A missing or deleted record cannot be fixed by retrying, so offer a single clear way out instead.
   function showMissing(title='Report not found',detail='It may have been deleted, or the link is incomplete.'){
@@ -90,7 +114,7 @@ $(async function(){
       return U.empty('No matching reports',hint+(found?' If you found this item, report it so its owner can find it.':' Lost it or found something? Report it so ReFind can match it.')).append(actions,historyLink);
     }
     async function load(next=currentPage){currentPage=next;const seq=++request;$('.filter-panel').removeClass('is-photo-results');clearPage();loading(true);tabState('[data-filter-type]','data-filter-type',type);syncFilterButton();const values={q:$('#filter-q').val().trim(),...structured(),page:currentPage};
-      try{const data=await get('items.php',{...values,active:values.status?'':'1'});if(seq!==request)return;
+      try{const pre=takePrefetch('browse');const data=(pre&&await pre)||await get('items.php',{...values,active:values.status?'':'1'});if(seq!==request)return;
         if(data.total&&currentPage>data.pages)return load(data.pages);
         $('#result-count').text(U.plural(data.total,{LOST:'lost report',FOUND:'found report'}[type]||'report')+' · '+(values.status==='AVAILABLE'?'available · ':(values.status?'':'active · '))+'newest first');if(data.items.length)showList('#browse-results',data.items);else $('#browse-results').empty().append(noResults(values));U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'browse.html?'+query(values));loading(false);document.body.dataset.ready='true';}catch(e){if(seq===request)failed(e);}}
     $('#filter-toggle').on('click',()=>{const open=$('#advanced-filters').prop('hidden');$('#advanced-filters').prop('hidden',!open);$('#filter-toggle').attr('aria-expanded',String(open));});
@@ -174,7 +198,7 @@ $(async function(){
     syncItemNav(navOrigin);
     const shortBackTitle=t=>{const chars=Array.from(String(t||'').trim());return chars.length>36?chars.slice(0,35).join('').trimEnd()+'…':chars.join('');};
     function showPhoto(){const photo=item.photos[photoIndex],image=$('#gallery-image');if(photo&&image.attr('src')!==photo)U.fadeImage(image.off('load error'));image.attr({src:photo||'',alt:item.title}).prop('hidden',!photo);$('#gallery-empty').prop('hidden',!!photo);$('#gallery-open').prop('disabled',!photo);$('#gallery-thumbs button').attr('aria-pressed','false').eq(photoIndex).attr('aria-pressed','true');}
-    async function load(){clearPage();loading(true);try{item=(await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
+    async function load(){clearPage();loading(true);try{const pre=takePrefetch('item');item=((pre&&await pre)||await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
       $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo,160),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
       const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true',staffReportsUnavailable=document.body.dataset.staffReportsUnavailable==='true';
       const isReporter=String(item.reporter_user_id)===String(app.state.user?.id);
@@ -814,7 +838,7 @@ $(async function(){
         if(!pageClaims.length)box.append(U.empty('No claims yet',claimsReadOnly?'Your submitted claims appear here.':'Open an eligible Found report to submit ownership details.',app.base+'browse.html?type=FOUND','Explore Found reports'));
         $('#activity-count').text(U.plural(list.length,'claim')+(activeCount&&pastCount?' · active first':''));
         U.pager({page:currentPage,pages},next=>{highlight=null;return load(next);},'#activity-count');
-      }else{const data=await get('items.php',{mine:1,page:currentPage,limit:24,...(tab==='closed'?{closed:1}:{active:1})});
+      }else{const pre=takePrefetch('activityItems');const data=(pre&&await pre)||await get('items.php',{mine:1,page:currentPage,limit:24,...(tab==='closed'?{closed:1}:{active:1})});
         if(data.total&&currentPage>data.pages)return load(data.pages,refreshSummary);
         if(tab==='closed')tabCounts.closed=data.total;
         else tabCounts.reports=data.total;
@@ -834,8 +858,9 @@ $(async function(){
       history.replaceState(null,'',app.base+'my-reports.html?'+urlQ);
       if(claimTarget){const target=results.find('[data-claim-id]').filter(function(){return $(this).attr('data-claim-id')===claimTarget;});target.addClass('selected-claim').attr('tabindex','-1');focusTarget=target[0];}
       renderTabCounts();
+      loading(false);
       await syncMissingCounts(refreshSummary);
-      loading(false);document.body.dataset.ready='true';if(focusTarget)U.focusRecord(focusTarget);}catch(e){results.removeAttr('aria-busy');failed(e);}}
+      document.body.dataset.ready='true';if(focusTarget)U.focusRecord(focusTarget);}catch(e){results.removeAttr('aria-busy');failed(e);}}
     // my-reports.html?claim=<id> without a tab is that claim's own page (the view renders its shell on the server).
     if(params.get('claim')!==null&&!params.has('tab')){await claimDetail(params.get('claim'));return;}
     $('[data-activity]').on('click',function(){tab=$(this).attr('data-activity');highlight=null;load(1);});
@@ -846,7 +871,7 @@ $(async function(){
     let currentPage=validPage(params.get('page')),restore=validId(params.get('notification'))?params.get('notification'):null,filter=params.get('filter')==='unread'?'unread':'';
     const readOnly=document.body.dataset.notificationsReadOnly==='true'; // Phase 7: read-marking is a separate, unapproved write
     async function load(next=currentPage){currentPage=next;clearPage();loading(true);tabState('[data-note-filter]','data-note-filter',filter);
-      try{const data=await get('notifications.php',{page:currentPage,limit:24,...(filter?{unread:'1'}:{})}),box=$('#notification-results').empty();let lastGroup='';
+      try{const pre=takePrefetch('notifications');const data=(pre&&await pre)||await get('notifications.php',{page:currentPage,limit:24,...(filter?{unread:'1'}:{})}),box=$('#notification-results').empty();let lastGroup='';
         if(data.total&&currentPage>data.pages)return load(data.pages);
         $('#mark-all-read').prop('hidden',readOnly||!data.unread_count);
         let groupSection=null,groupIndex=0;
@@ -895,7 +920,7 @@ $(async function(){
     const views=['all','returned','unclaimed','lost','found'];let tab=views.includes(params.get('view'))?params.get('view'):'all',currentPage=validPage(params.get('page')),timer;
     $('#history-q').val(params.get('q')||'');
     async function load(next=currentPage){currentPage=next;clearPage();loading(true);tabState('[data-history]','data-history',tab);const values={q:$('#history-q').val().trim(),view:tab==='all'?'':tab,page:currentPage};
-      try{const data=await get('items.php',{q:values.q,page:currentPage,closed:'1',...(['lost','found'].includes(tab)?{type:tab.toUpperCase()}:{}),...(tab==='returned'?{status:'RESOLVED'}:{}),...(tab==='unclaimed'?{status:'UNCLAIMED_CLOSED'}:{})});
+      try{const pre=takePrefetch('history');const data=(pre&&await pre)||await get('items.php',{q:values.q,page:currentPage,closed:'1',...(['lost','found'].includes(tab)?{type:tab.toUpperCase()}:{}),...(tab==='returned'?{status:'RESOLVED'}:{}),...(tab==='unclaimed'?{status:'UNCLAIMED_CLOSED'}:{})});
         if(data.total&&currentPage>data.pages)return load(data.pages);
         $('#result-count').text(U.plural(data.total,'closed report'));
         const box=$('#history-results').empty();
@@ -925,14 +950,16 @@ $(async function(){
     if(app.state.user?.role!=='STUDENT')return;
     U.trackReturn('home','Back to Home');
     const homeGrid=$('#home-reports');
-    if(!homeGrid.children().length)homeGrid.append(U.skeleton(innerWidth>=680?4:2));
+    const homeSkel=setTimeout(()=>{if(!homeGrid.children().length)homeGrid.append(U.skeleton(innerWidth>=680?4:2));},150);
     $('#home-discovery').prop('hidden',false);
     try{
+      const pre=takePrefetch('homeItems');
       const [data,claims,matches]=await Promise.all([
-        get('items.php',{limit:4,active:'1'}),
+        (pre&&pre.then(d=>d||get('items.php',{limit:4,active:'1'})))||get('items.php',{limit:4,active:'1'}),
         fetchOwnClaims().catch(()=>[]),
         get('items.php',{mine:'1',status:'POTENTIAL_MATCH',limit:1}).catch(()=>null)
       ]);
+      clearTimeout(homeSkel);
       showList('#home-reports',data.items,'No reports yet','Create a Lost or Found report to get started.');
       const replyCount=claims.filter(c=>c.claim_status==='NEED_MORE_INFO').length;
       const pickupCount=claims.filter(c=>c.claim_status==='APPROVED'&&c.item_status==='HANDOVER').length;
@@ -952,10 +979,11 @@ $(async function(){
           'aria-describedby':'home-urgent-cue'
         });
       }
-    }catch(e){$('#home-reports').empty().append(U.empty('Recent reports could not load','Refresh the page to try again.'));}
+    }catch(e){clearTimeout(homeSkel);$('#home-reports').empty().append(U.empty('Recent reports could not load','Refresh the page to try again.'));}
     $('#home-discovery').prop('hidden',false);document.body.dataset.studentReady='true';U.restoreReturn('home');
   }
-  try{const state=await shell.ready;U.showFlash();$('[data-student-only]').prop('hidden',state.user?.role!=='STUDENT');if(page==='home'){await homeDiscovery();return;}if(!state.authenticated)return;visualEnabled=state.visual_search_enabled===true;refs=await app.request('references.php');const controllers={browse:discovery,item:itemDetail,report:reportForm,claim:claimForm,'my-reports':activity,notifications,history:historyPage};if(controllers[page])await controllers[page]();}catch(e){failed(e);$('#retry-page').off('click.student').on('click.student',()=>location.reload());}
+  const refsJob=page==='home'?null:U.getReferences().catch(()=>null);
+  try{const state=await shell.ready;U.showFlash();$('[data-student-only]').prop('hidden',state.user?.role!=='STUDENT');if(page==='home'){await homeDiscovery();return;}if(!state.authenticated)return;visualEnabled=state.visual_search_enabled===true;refs=(await refsJob)||await U.getReferences();const controllers={browse:discovery,item:itemDetail,report:reportForm,claim:claimForm,'my-reports':activity,notifications,history:historyPage};if(controllers[page])await controllers[page]();}catch(e){failed(e);$('#retry-page').off('click.student').on('click.student',()=>location.reload());}
 });
 
 // Phones: a group of four or more view tabs becomes one labelled select. It drives the same buttons, so every page

@@ -26,8 +26,8 @@ window.StudentUI=(()=>{
   // Small crossed-frame icon for reports without a public photo (decorative; the text says it).
   const noPhotoIcon=()=>$('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 5l16 14"/></svg>');
   const noPhoto=()=>$('<span>').addClass('no-photo').append(noPhotoIcon(),$('<span>').text('No photo'));
-  // Photos fade in once decoded instead of popping in; a failed photo falls back to the no-photo strip.
-  function fadeImage(img,onError){img.addClass('is-loading').one('load',()=>img.removeClass('is-loading')).one('error',()=>{img.removeClass('is-loading');if(onError)onError();});return img;}
+  // Photos fade in once decoded instead of popping in; already-cached copies stay opaque without blinking.
+  function fadeImage(img,onError){img.addClass('is-loading').one('load',()=>img.removeClass('is-loading')).one('error',()=>{img.removeClass('is-loading');if(onError)onError();});queueMicrotask(()=>{if(img[0]?.complete&&img[0].naturalWidth>0)img.removeClass('is-loading');});return img;}
   function card(item,options={}){const display=titleParts(item.title).display,article=$('<article>').addClass('discovery-card').attr('data-item-id',item.item_id);const media=$('<div>').addClass('card-media');if(item.photos?.length){const img=$('<img>').attr({alt:'',loading:'lazy',decoding:'async',width:480,height:360});fadeImage(img,()=>img.replaceWith(noPhoto())).attr('src',thumbUrl(item.photos[0]));media.append(img);}else media.append(noPhoto());if(item.match_score!==undefined&&options.showScore!==false)media.append($('<span>').addClass('similarity-label').text('Similarity '+Number(item.match_score)+'/100'));if(item.match_label){const tags=$('<span>').addClass('photo-tags').append($('<span>').addClass('similarity-label photo-match is-'+item.match_label).text(item.match_label==='very_similar'?'Very similar':'Similar'));if(options.own)tags.append($('<span>').addClass('similarity-label photo-own').text('Your report'));media.append(tags);}const title=$('<h2>').attr('title',item.title).append($('<a>').addClass('card-details').attr('href',itemUrl(item.item_id)).text(display));const body=$('<div>').addClass('discovery-body').append(chips(item),title,$('<p>').addClass('card-meta card-where').text(locationText(item)),eventLine(item));return article.append(media,body);}
   // Sized copy of an item or claim photo; other photo URLs are returned unchanged.
   function thumbUrl(url,width=480){return /api\/photos\.php\?kind=(?:item|claim)&id=\d+$/.test(url||'')?url+'&w='+width:url;}
@@ -143,6 +143,14 @@ window.StudentUI=(()=>{
   function pager(data,load,focusSelector){const box=$('#pager').empty();if(data.pages<=1)return;const go=async next=>{await load(next);const target=focusSelector&&document.querySelector(focusSelector);if(target)focusRecord(target);};box.append($('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',data.page<=1).text('Previous').on('click',()=>go(data.page-1)),$('<span>').text('Page '+data.page+' of '+data.pages),$('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',data.page>=data.pages).text('Next').on('click',()=>go(data.page+1)));}
   function fillSelect(selector,values,label,idKey='id',nameKey='name'){const select=$(selector).empty().append($('<option>').val('').text(label));values.forEach(value=>select.append($('<option>').val(value[idKey]).text(value[nameKey])));}
   function campusDay(value=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-');}
+  // Cache static reference lookups per tab for 5 minutes (validated against campus_today in WIB).
+  const REFS_KEY='refind-refs-v1',REFS_TTL=300000;
+  let refsInFlight=null;
+  async function getReferences(){
+    try{const cached=JSON.parse(sessionStorage.getItem(REFS_KEY)||'null');if(cached&&cached.data&&Date.now()-cached.at<REFS_TTL&&cached.data.campus_today===campusDay())return cached.data;}catch{}
+    if(!refsInFlight)refsInFlight=app.request('references.php').then(data=>{try{sessionStorage.setItem(REFS_KEY,JSON.stringify({at:Date.now(),data}));}catch{}return data;}).finally(()=>{refsInFlight=null;});
+    return refsInFlight;
+  }
   // Round 4 (owner): report, activity, BM queue and notification cards float and tilt toward the mouse like 3D cards.
   // Only for a fine pointer that can hover and never with reduced motion. This only sets CSS variables (at most 6deg);
   // polish.css draws it with transform, so the layout never moves. Touch and keyboard keep the static card.
@@ -162,5 +170,5 @@ window.StudentUI=(()=>{
     document.addEventListener('pointerout',event=>{if(card&&!(event.relatedTarget instanceof Node&&card.contains(event.relatedTarget)))clear();},{passive:true});
     addEventListener('blur',clear);
   })();
-  return {fadeImage,noPhoto,navAction,statusNames,claimNames,pickupNames,stateKinds,stateChip,titleParts,demoChip,focusRecord,revealField,pickupSummary,pickupMessage,deskCard,pickupPastDue,flash,notify,showFlash,itemUrl,claimUrl,claimDetailUrl,urlParams,date,eventDate,locationText,chip,chips,card,thumbUrl,skeleton,plural,empty,showError,formError,linkError,clearErrors,required,pager,fillSelect,campusDay,trackReturn,returnTarget,markReturn,restoreReturn,pushItemReturn,peekItemReturn,popItemReturn,clearItemStack,guardUnsaved,onSessionExpired,saveDraft,takeDraft,applyDraft,autosaveForm};
+  return {fadeImage,noPhoto,navAction,statusNames,claimNames,pickupNames,stateKinds,stateChip,titleParts,demoChip,focusRecord,revealField,pickupSummary,pickupMessage,deskCard,pickupPastDue,flash,notify,showFlash,itemUrl,claimUrl,claimDetailUrl,urlParams,date,eventDate,locationText,chip,chips,card,thumbUrl,skeleton,plural,empty,showError,formError,linkError,clearErrors,required,pager,fillSelect,campusDay,getReferences,trackReturn,returnTarget,markReturn,restoreReturn,pushItemReturn,peekItemReturn,popItemReturn,clearItemStack,guardUnsaved,onSessionExpired,saveDraft,takeDraft,applyDraft,autosaveForm};
 })();

@@ -655,10 +655,11 @@ $(async function () {
       $('[data-close-operation],[data-logout]').prop('disabled',false);
     }
   });
+  const refsJob = (handoversAvailable || reportsAvailable) ? U.getReferences().catch(() => null) : null;
   try {
     const state = await shell.ready; if (!state.authenticated) return;
     if (handoversAvailable || reportsAvailable) {
-      refs = await app.request('references.php'); U.fillSelect('#operation-location',refs.locations,'Select pickup campus area');
+      refs = (await refsJob) || await U.getReferences(); U.fillSelect('#operation-location',refs.locations,'Select pickup campus area');
     }
     const savedType = (params.get('type') || '').toUpperCase();
     if (tab === 'reports' && ['FOUND','LOST'].includes(savedType)) reportType = savedType;

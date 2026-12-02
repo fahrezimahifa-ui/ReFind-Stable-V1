@@ -6,18 +6,27 @@
   --space-5:32px;
   --card-media-height:176px;
   --card-surface:rgb(255 255 255 / .9);
+  --surface-panel:rgb(255 255 255 / .92);
+  --surface-header:rgb(248 250 255 / .96);
+  --surface-popup:rgb(248 250 255 / .97);
   --skeleton-base:#e8edf6; --skeleton-shine:#f5f7fc;
   --motion-ease:cubic-bezier(.2,.7,.25,1);
   --motion-fast:150ms; --motion-base:200ms; --motion-slow:250ms;
   --vt-out:120ms; --vt-in:180ms;
 }
 @media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms;--vt-out:96ms;--vt-in:144ms}}
-:root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
-@media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel)}}
+:root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--surface-panel:rgb(19 31 53 / .92);--surface-header:rgb(19 31 53 / .96);--surface-popup:rgb(19 31 53 / .97);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel)}}
 
-/* Performance: repeated cards and rows use a near-opaque surface instead of one backdrop blur each.
-   Panels, the header and dialogs keep the glass treatment. */
+/* Performance: reserve vertical scrollbar gutter so centered header/content never shift between short and tall pages,
+   replace per-frame backdrop-filter blurs with lightweight translucent surfaces, and pause ambient layers during transitions. */
+html{scrollbar-gutter:stable}
 .discovery-card,.activity-card{background:var(--card-surface);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.empty-state,.auth-card,.landing-card,.next-card,.filter-panel,.notification-list,.account-card,.form-card:not(.private-card),.detail-card,.bm-queue,.bm-detail{background:var(--surface-panel);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.app-header{background:var(--surface-header);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.avatar-dialog,.photo-dialog,.confirm-dialog,.operation-dialog,.sticky-form-actions,.bm-detail-actions,.account-menu,.appearance-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.account-menu,.appearance-panel,.photo-dialog,.confirm-dialog,.operation-dialog{background:var(--surface-popup)}
+:root[data-motion="paused"] .ambient-layer,:root[data-vt-active] .ambient-layer,:root[data-theme-transition] .ambient-layer{animation-play-state:paused!important;will-change:auto!important}
 
 /* Buttons: a disabled primary action must not look available. Keep its colours and fade it instead: opacity
    changes instantly, so enabling a button never passes through a low-contrast colour transition. */
@@ -519,6 +528,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
     transform:perspective(1400px) rotateX(calc(var(--rx,0deg) * .4)) rotateY(calc(var(--ry,0deg) * .15)) translateY(-4px) scale(.985)}
   .notification-card:hover+.notification-card{border-top-color:transparent}
   .discovery-card:has(:focus-visible),.activity-card:has(:focus-visible),.notification-card:has(:focus-visible){transform:translateY(-6px);box-shadow:var(--float-shadow),var(--glass-shadow)}
+  .is-tilting{transition:transform 65ms linear,box-shadow 180ms ease,border-color 120ms ease,background-color 120ms ease}
   .is-tilting::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),var(--float-light),transparent 62%)}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
@@ -882,29 +892,32 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .saved-proof-thumb{flex:none;width:52px;height:52px;border:1px solid var(--line);border-radius:8px;background:var(--media);object-fit:cover}
 .saved-proof-item.is-removed .saved-proof-thumb{opacity:.45;filter:grayscale(.6)}
 
-/* ---- Motion batch 2: server-rendered desktop navigation visible at first paint (phones stay hidden until opened). ---- */
+/* ---- Motion batch 2 + perf: server-rendered desktop navigation visible at first paint, locked link weight so active never shifts neighbors. ---- */
 @media(min-width:1000px){
   .app-nav>.nav-content[hidden]{display:flex!important}
+  .app-nav .nav-link{font-weight:600}
 }
 
-/* ---- Motion batch 2: cross-document View Transitions (only when motion is allowed). ---- */
+/* ---- Motion batch 2 + perf: cross-document View Transitions (frozen root & header, smooth page body crossfade). ---- */
 @media(prefers-reduced-motion:no-preference){
   @view-transition{navigation:auto}
   .app-header{view-transition-name:app-header}
   #main-content{view-transition-name:page}
+  ::view-transition-group(root){animation-duration:0s}
+  ::view-transition-old(root){animation:none;opacity:0}
+  ::view-transition-new(root){animation:none;mix-blend-mode:normal}
   ::view-transition-group(app-header){z-index:2;animation-duration:0s}
   ::view-transition-old(app-header){animation:none;opacity:0}
-  ::view-transition-new(app-header){animation:none;mix-blend-mode:normal}
+  ::view-transition-new(app-header){animation:none;mix-blend-mode:normal;height:100%;width:100%}
   ::view-transition-group(page){z-index:1;animation:none}
   ::view-transition-old(page),::view-transition-new(page){height:auto;overflow:clip}
   ::view-transition-old(page){animation:refind-vt-out var(--vt-out) var(--motion-ease) both}
   ::view-transition-new(page){animation:refind-vt-in var(--vt-in) var(--motion-ease) both}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:var(--vt-in);animation-timing-function:var(--motion-ease)}
   @keyframes refind-vt-out{from{opacity:1}to{opacity:0}}
   @keyframes refind-vt-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 }
 
-/* ---- Motion batch 2: desktop nav highlight glide via CSS anchor positioning + View Transitions. ---- */
+/* ---- Motion batch 2 + perf: desktop nav highlight glide via CSS anchor positioning + View Transitions (only .nav-pill moves). ---- */
 .nav-pill{display:none}
 @supports (anchor-name:--a){
   @media(min-width:1000px){
@@ -927,8 +940,11 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
       .primary-links [data-main-nav="history"]{view-transition-name:nav-link-history}
       .primary-links [data-main-nav="notifications"]{view-transition-name:nav-link-notifications}
       ::view-transition-group(nav-pill){z-index:3;animation-duration:var(--motion-base);animation-timing-function:var(--motion-ease);overflow:hidden;border-radius:10px}
-      ::view-transition-old(nav-pill),::view-transition-new(nav-pill){height:100%;width:100%}
-      ::view-transition-group(nav-link-home),::view-transition-group(nav-link-browse),::view-transition-group(nav-link-report),::view-transition-group(nav-link-my-reports),::view-transition-group(nav-link-history),::view-transition-group(nav-link-notifications){z-index:4;animation-duration:var(--motion-fast);animation-timing-function:var(--motion-ease)}
+      ::view-transition-old(nav-pill){animation:none;opacity:0;height:100%;width:100%}
+      ::view-transition-new(nav-pill){animation:none;mix-blend-mode:normal;height:100%;width:100%}
+      ::view-transition-group(nav-link-home),::view-transition-group(nav-link-browse),::view-transition-group(nav-link-report),::view-transition-group(nav-link-my-reports),::view-transition-group(nav-link-history),::view-transition-group(nav-link-notifications){z-index:4;animation-duration:0s}
+      ::view-transition-old(nav-link-home),::view-transition-old(nav-link-browse),::view-transition-old(nav-link-report),::view-transition-old(nav-link-my-reports),::view-transition-old(nav-link-history),::view-transition-old(nav-link-notifications){animation:none;opacity:0}
+      ::view-transition-new(nav-link-home),::view-transition-new(nav-link-browse),::view-transition-new(nav-link-report),::view-transition-new(nav-link-my-reports),::view-transition-new(nav-link-history),::view-transition-new(nav-link-notifications){animation:none;mix-blend-mode:normal}
     }
   }
 }
@@ -1080,9 +1096,8 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
   :root[data-theme-transition] #main-content,
   :root[data-theme-transition] .nav-pill,
   :root[data-theme-transition] .primary-links .nav-link{view-transition-name:none!important}
-  :root[data-theme-transition]::view-transition-old(root),
-  :root[data-theme-transition]::view-transition-new(root){
-    animation-duration:var(--motion-slow);
-    animation-timing-function:var(--motion-ease);
-  }
+  :root[data-theme-transition]::view-transition-group(root){animation-duration:var(--motion-slow)}
+  :root[data-theme-transition]::view-transition-old(root){animation:refind-vt-out var(--motion-slow) var(--motion-ease) both;opacity:1}
+  :root[data-theme-transition]::view-transition-new(root){animation:refind-theme-in var(--motion-slow) var(--motion-ease) both}
+  @keyframes refind-theme-in{from{opacity:0}to{opacity:1}}
 }
