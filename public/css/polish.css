@@ -291,67 +291,95 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
    (student.js), matching the full-width segmented rule below 768px. */
 .compact-tabs{display:none}
 @media(max-width:767px){.type-tabs.has-compact-select{display:none}.compact-tabs{display:block;min-height:48px;margin:12px 0;border-color:var(--control);border-radius:var(--radius-control)}}
-/* Background: 6 independent GPU-composited lava-lamp blobs in ReFind's 5-color palette on coprime 23-37s loops,
-   replacing the static corner wash (auth.css body::before) and tiled scroll pools so the entire backdrop drifts organically.
-   Paused automatically under reduced motion, inactive tabs, and active page/theme View Transitions. */
-:root{--blob-alpha:.42}
-:root[data-theme="dark"]{--blob-alpha:.34}
-body[data-page="login"],body[data-page="register"]{--blob-alpha:.48}
-:root[data-theme="dark"] body[data-page="login"],:root[data-theme="dark"] body[data-page="register"]{--blob-alpha:.4}
+/* Background: 10 independent GPU-composited lava-lamp blobs (24-38vmax) in ReFind's 5-color palette on slower coprime
+   38-67s edge-to-edge loops, replacing the static corner wash (auth.css body::before) and tiled scroll pools so blobs
+   roam organically across the entire viewport without clustering in the center. Paused automatically under reduced
+   motion, inactive tabs, and active page/theme View Transitions. */
+:root{--blob-alpha:.46}
+:root[data-theme="dark"]{--blob-alpha:.38}
+body[data-page="login"],body[data-page="register"]{--blob-alpha:.52}
+:root[data-theme="dark"] body[data-page="login"],:root[data-theme="dark"] body[data-page="register"]{--blob-alpha:.44}
 body{position:relative}
 body::before{background:var(--bg)}
 .ambient-blob{
-  inset:auto;left:0;top:0;width:56vmax;height:48vmax;margin-left:-28vmax;margin-top:-24vmax;border-radius:50%;
+  inset:auto;left:0;top:0;width:32vmax;height:28vmax;margin-left:-16vmax;margin-top:-14vmax;border-radius:50%;
   background:radial-gradient(ellipse 50% 50% at 50% 50%,
     rgb(var(--blob-rgb) / var(--blob-alpha)) 0%,
-    rgb(var(--blob-rgb) / calc(var(--blob-alpha) * .68)) 26%,
-    rgb(var(--blob-rgb) / calc(var(--blob-alpha) * .3)) 54%,
-    rgb(var(--blob-rgb) / calc(var(--blob-alpha) * .08)) 76%,
+    rgb(var(--blob-rgb) / calc(var(--blob-alpha) * .72)) 22%,
+    rgb(var(--blob-rgb) / calc(var(--blob-alpha) * .32)) 48%,
+    rgb(var(--blob-rgb) / calc(var(--blob-alpha) * .08)) 72%,
     transparent 100%);
   animation-direction:normal;animation-timing-function:ease-in-out;animation-delay:var(--blob-delay,0s);
 }
-.ambient-blob--1{--blob-rgb:var(--blue-rgb);width:60vmax;height:48vmax;margin-left:-30vmax;margin-top:-24vmax;animation-name:refind-lava-1;animation-duration:23s}
-.ambient-blob--2{--blob-rgb:var(--orange-rgb);width:54vmax;height:46vmax;margin-left:-27vmax;margin-top:-23vmax;animation-name:refind-lava-2;animation-duration:29s}
-.ambient-blob--3{--blob-rgb:var(--pink-rgb);width:56vmax;height:44vmax;margin-left:-28vmax;margin-top:-22vmax;animation-name:refind-lava-3;animation-duration:31s}
-.ambient-blob--4{--blob-rgb:var(--cyan-rgb);width:50vmax;height:58vmax;margin-left:-25vmax;margin-top:-29vmax;animation-name:refind-lava-4;animation-duration:26s}
-.ambient-blob--5{--blob-rgb:var(--lilac-rgb);width:58vmax;height:50vmax;margin-left:-29vmax;margin-top:-25vmax;animation-name:refind-lava-5;animation-duration:37s}
-.ambient-blob--6{--blob-rgb:var(--cyan-rgb);width:46vmax;height:40vmax;margin-left:-23vmax;margin-top:-20vmax;opacity:.85;animation-name:refind-lava-6;animation-duration:34s}
+.ambient-blob--1{--blob-rgb:var(--blue-rgb);width:36vmax;height:30vmax;margin-left:-18vmax;margin-top:-15vmax;animation-name:refind-lava-1;animation-duration:41s}
+.ambient-blob--2{--blob-rgb:var(--orange-rgb);width:34vmax;height:28vmax;margin-left:-17vmax;margin-top:-14vmax;animation-name:refind-lava-2;animation-duration:47s}
+.ambient-blob--3{--blob-rgb:var(--pink-rgb);width:32vmax;height:26vmax;margin-left:-16vmax;margin-top:-13vmax;animation-name:refind-lava-3;animation-duration:53s}
+.ambient-blob--4{--blob-rgb:var(--cyan-rgb);width:30vmax;height:34vmax;margin-left:-15vmax;margin-top:-17vmax;animation-name:refind-lava-4;animation-duration:43s}
+.ambient-blob--5{--blob-rgb:var(--lilac-rgb);width:38vmax;height:32vmax;margin-left:-19vmax;margin-top:-16vmax;animation-name:refind-lava-5;animation-duration:59s}
+.ambient-blob--6{--blob-rgb:var(--blue-rgb);width:26vmax;height:24vmax;margin-left:-13vmax;margin-top:-12vmax;opacity:.9;animation-name:refind-lava-6;animation-duration:61s}
+.ambient-blob--7{--blob-rgb:var(--orange-rgb);width:24vmax;height:28vmax;margin-left:-12vmax;margin-top:-14vmax;opacity:.9;animation-name:refind-lava-7;animation-duration:38s}
+.ambient-blob--8{--blob-rgb:var(--pink-rgb);width:28vmax;height:24vmax;margin-left:-14vmax;margin-top:-12vmax;opacity:.88;animation-name:refind-lava-8;animation-duration:67s}
+.ambient-blob--9{--blob-rgb:var(--cyan-rgb);width:25vmax;height:22vmax;margin-left:-12.5vmax;margin-top:-11vmax;opacity:.88;animation-name:refind-lava-9;animation-duration:49s}
+.ambient-blob--10{--blob-rgb:var(--lilac-rgb);width:28vmax;height:32vmax;margin-left:-14vmax;margin-top:-16vmax;opacity:.9;animation-name:refind-lava-10;animation-duration:55s}
 @keyframes refind-lava-1{
-  0%,100%{transform:translate3d(84vw,16vh,0) rotate(-8deg) scale(1.04,.94)}
-  22%{transform:translate3d(56vw,68vh,0) rotate(24deg) scale(.9,1.12)}
-  48%{transform:translate3d(16vw,44vh,0) rotate(62deg) scale(1.12,.88)}
-  74%{transform:translate3d(48vw,12vh,0) rotate(18deg) scale(.95,1.08)}
+  0%,100%{transform:translate3d(4vw,6vh,0) rotate(-10deg) scale(1.04,.94)}
+  24%{transform:translate3d(96vw,18vh,0) rotate(28deg) scale(.9,1.12)}
+  52%{transform:translate3d(88vw,94vh,0) rotate(66deg) scale(1.12,.88)}
+  78%{transform:translate3d(14vw,68vh,0) rotate(20deg) scale(.94,1.08)}
 }
 @keyframes refind-lava-2{
-  0%,100%{transform:translate3d(86vw,84vh,0) rotate(10deg) scale(1.06,.92)}
-  24%{transform:translate3d(32vw,76vh,0) rotate(-26deg) scale(.88,1.14)}
-  52%{transform:translate3d(18vw,22vh,0) rotate(-58deg) scale(1.14,.86)}
-  78%{transform:translate3d(74vw,38vh,0) rotate(-14deg) scale(.94,1.06)}
+  0%,100%{transform:translate3d(95vw,92vh,0) rotate(12deg) scale(1.06,.92)}
+  26%{transform:translate3d(8vw,88vh,0) rotate(-26deg) scale(.88,1.14)}
+  54%{transform:translate3d(42vw,6vh,0) rotate(-62deg) scale(1.14,.86)}
+  80%{transform:translate3d(98vw,44vh,0) rotate(-16deg) scale(.94,1.06)}
 }
 @keyframes refind-lava-3{
-  0%,100%{transform:translate3d(14vw,18vh,0) rotate(6deg) scale(1.02,.96)}
-  26%{transform:translate3d(68vw,28vh,0) rotate(42deg) scale(.88,1.14)}
-  54%{transform:translate3d(78vw,78vh,0) rotate(84deg) scale(1.1,.9)}
-  80%{transform:translate3d(26vw,66vh,0) rotate(36deg) scale(.92,1.1)}
+  0%,100%{transform:translate3d(92vw,8vh,0) rotate(6deg) scale(1.02,.96)}
+  27%{transform:translate3d(6vw,34vh,0) rotate(44deg) scale(.88,1.14)}
+  56%{transform:translate3d(54vw,96vh,0) rotate(86deg) scale(1.1,.9)}
+  82%{transform:translate3d(86vw,66vh,0) rotate(36deg) scale(.92,1.1)}
 }
 @keyframes refind-lava-4{
-  0%,100%{transform:translate3d(18vw,82vh,0) rotate(-12deg) scale(.96,1.06)}
-  25%{transform:translate3d(44vw,26vh,0) rotate(-48deg) scale(1.14,.88)}
-  53%{transform:translate3d(88vw,54vh,0) rotate(-82deg) scale(.9,1.12)}
-  77%{transform:translate3d(54vw,88vh,0) rotate(-32deg) scale(1.08,.92)}
+  0%,100%{transform:translate3d(6vw,90vh,0) rotate(-12deg) scale(.96,1.06)}
+  25%{transform:translate3d(12vw,14vh,0) rotate(-48deg) scale(1.14,.88)}
+  55%{transform:translate3d(94vw,28vh,0) rotate(-84deg) scale(.9,1.12)}
+  79%{transform:translate3d(46vw,86vh,0) rotate(-32deg) scale(1.08,.92)}
 }
 @keyframes refind-lava-5{
-  0%,100%{transform:translate3d(48vw,52vh,0) rotate(14deg) scale(1.08,.92)}
-  20%{transform:translate3d(12vw,64vh,0) rotate(52deg) scale(.9,1.14)}
-  45%{transform:translate3d(36vw,10vh,0) rotate(94deg) scale(1.12,.88)}
-  70%{transform:translate3d(84vw,24vh,0) rotate(58deg) scale(.92,1.1)}
-  88%{transform:translate3d(66vw,74vh,0) rotate(28deg) scale(1.04,.96)}
+  0%,100%{transform:translate3d(2vw,52vh,0) rotate(14deg) scale(1.08,.92)}
+  23%{transform:translate3d(58vw,4vh,0) rotate(54deg) scale(.9,1.14)}
+  50%{transform:translate3d(98vw,72vh,0) rotate(94deg) scale(1.12,.88)}
+  76%{transform:translate3d(24vw,96vh,0) rotate(46deg) scale(.92,1.1)}
 }
 @keyframes refind-lava-6{
-  0%,100%{transform:translate3d(62vw,78vh,0) rotate(-18deg) scale(1,1)}
-  28%{transform:translate3d(24vw,36vh,0) rotate(22deg) scale(1.16,.86)}
-  58%{transform:translate3d(58vw,16vh,0) rotate(66deg) scale(.88,1.14)}
-  82%{transform:translate3d(86vw,64vh,0) rotate(18deg) scale(1.08,.92)}
+  0%,100%{transform:translate3d(96vw,50vh,0) rotate(-18deg) scale(1,1)}
+  28%{transform:translate3d(18vw,78vh,0) rotate(22deg) scale(1.16,.86)}
+  58%{transform:translate3d(6vw,18vh,0) rotate(66deg) scale(.88,1.14)}
+  82%{transform:translate3d(76vw,12vh,0) rotate(18deg) scale(1.08,.92)}
+}
+@keyframes refind-lava-7{
+  0%,100%{transform:translate3d(28vw,4vh,0) rotate(8deg) scale(.94,1.08)}
+  26%{transform:translate3d(92vw,82vh,0) rotate(48deg) scale(1.12,.88)}
+  54%{transform:translate3d(4vw,62vh,0) rotate(88deg) scale(.9,1.14)}
+  80%{transform:translate3d(82vw,10vh,0) rotate(38deg) scale(1.06,.94)}
+}
+@keyframes refind-lava-8{
+  0%,100%{transform:translate3d(72vw,96vh,0) rotate(-14deg) scale(1.06,.94)}
+  25%{transform:translate3d(4vw,42vh,0) rotate(-52deg) scale(.9,1.12)}
+  52%{transform:translate3d(48vw,8vh,0) rotate(-92deg) scale(1.14,.86)}
+  78%{transform:translate3d(96vw,34vh,0) rotate(-42deg) scale(.94,1.08)}
+}
+@keyframes refind-lava-9{
+  0%,100%{transform:translate3d(70vw,10vh,0) rotate(16deg) scale(1.02,.96)}
+  27%{transform:translate3d(22vw,54vh,0) rotate(56deg) scale(.88,1.14)}
+  55%{transform:translate3d(94vw,88vh,0) rotate(96deg) scale(1.12,.88)}
+  81%{transform:translate3d(14vw,94vh,0) rotate(48deg) scale(.94,1.06)}
+}
+@keyframes refind-lava-10{
+  0%,100%{transform:translate3d(30vw,92vh,0) rotate(-8deg) scale(.96,1.06)}
+  24%{transform:translate3d(88vw,20vh,0) rotate(-44deg) scale(1.14,.88)}
+  53%{transform:translate3d(8vw,12vh,0) rotate(-82deg) scale(.9,1.12)}
+  77%{transform:translate3d(78vw,62vh,0) rotate(-36deg) scale(1.08,.92)}
 }
 /* ---- Professor UI/UX refinements, batch 4: hierarchy and guidance. Differs from native 47eea86 on purpose. ---- */
 /* Field labels are readable and tied to their own value: 2px from the value, 16px between pairs. Values keep the emphasis. */

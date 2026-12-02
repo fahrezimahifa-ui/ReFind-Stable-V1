@@ -83,7 +83,7 @@
 
   function stored(key){try{return localStorage.getItem(key);}catch(_){return null;}}
   function validTheme(value){return value==='light'||value==='dark'?value:null;}
-  const lavaSeedKey='refind-lava-seed',blobDurations=[23,29,31,26,37,34];
+  const lavaSeedKey='refind-lava-seed',blobDurations=[41,47,53,43,59,61,38,67,49,55];
   let preference=validTheme(stored(themeKey)),motion=stored(motionKey)!=='off';
   function effective(){return preference||(system.matches?'dark':'light');}
   function devicePaused(){return reduced.matches||transparency.matches||forced.matches;}
