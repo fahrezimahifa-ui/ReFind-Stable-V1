@@ -16,7 +16,7 @@ final class ApiMethodBoundary
             $methods = ['POST'];
         } elseif (preg_match('~^api/(account|items|claims|staff|handovers|notifications)\.php$~D', $path)) {
             $methods = ['GET', 'POST'];
-        } elseif ($path === '/' || preg_match('~^(?:index|login|register|browse|item|report|claim|my-reports|admin|history|notifications|profile|settings)\.html$~iD', $path)) {
+        } elseif ($path === '/' || $path === 'speculation-rules.json' || preg_match('~^(?:index|login|register|browse|item|report|claim|my-reports|admin|history|notifications|profile|settings)\.html$~iD', $path)) {
             $methods = ['GET', 'HEAD'];
         }
         if ($methods && ! in_array($request->method(), $methods, true)) {

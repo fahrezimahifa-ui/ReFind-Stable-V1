@@ -10,4 +10,9 @@ final class MediaPolicy
     {
         return $user->role === 'BUILDING_MANAGEMENT';
     }
+
+    public function itemPrivatePhoto(User $user, int $reporterUserId): bool
+    {
+        return $user->role === 'BUILDING_MANAGEMENT' || (int) $user->user_id === $reporterUserId;
+    }
 }

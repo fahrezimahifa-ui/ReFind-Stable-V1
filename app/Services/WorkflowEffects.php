@@ -63,11 +63,35 @@ final class WorkflowEffects
         if (! $notify) {
             return;
         }
+        $title = mb_substr(trim((string) $item['title']), 0, 120);
+        $found = ($item['item_type'] ?? '') === 'FOUND';
         if ($code === 'POTENTIAL_MATCH') {
-            $this->notify((int) $item['reporter_user_id'], 'STATUS_CHANGED', 'Possible match found', 'A report that may match yours was added. Open it to compare the details; ownership is not verified yet.', (int) $item['item_id']);
+            $this->notify((int) $item['reporter_user_id'], 'STATUS_CHANGED', 'Possible match found', 'A report that may match "'.$title.'" was added. Open it to compare the details; ownership is not verified yet.', (int) $item['item_id']);
         } else {
-            $this->notify((int) $item['reporter_user_id'], 'STATUS_CHANGED', self::NAMES[$code], 'Your report is now: '.self::NAMES[$code].'.', (int) $item['item_id']);
+            $message = match (true) {
+                $found && $code === 'VERIFICATION' => 'Someone submitted a claim for your Found report "'.$title.'". Building Management is reviewing it — if you still have the item, please drop it off at the Building Management desk.',
+                $found && $code === 'HANDOVER' => 'Owner verified by Building Management for "'.$title.'" — they will arrange pickup with the owner.',
+                $found && $code === 'RESOLVED' => 'Your Found report "'.$title.'" has been returned to its verified owner.',
+                $found && $code === 'OPEN' => 'Your Found report "'.$title.'" is now Reported and available again.',
+                default => 'Your report "'.$title.'" is now: '.self::NAMES[$code].'.',
+            };
+            $this->notify((int) $item['reporter_user_id'], 'STATUS_CHANGED', self::NAMES[$code], $message, (int) $item['item_id']);
         }
+    }
+
+    /** Marks BM claim-review alerts read once Building Management decides or a claimant withdraws/resubmits. */
+    public function markClaimQueuedRead(array $claimIds): void
+    {
+        if (! \App\Support\ClaimStages::has('notifications')) {
+            return;
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $claimIds), fn ($id) => $id > 0)));
+        if (! $ids) {
+            return;
+        }
+        $this->db->assertOwnedTransaction();
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $this->db->update("UPDATE notifications SET is_read=1 WHERE notification_type='CLAIM_QUEUED' AND is_read=0 AND claim_id IN ($marks)", $ids);
     }
 
     /** Moves an active report back to its idle state once no claim is reviewing it. */

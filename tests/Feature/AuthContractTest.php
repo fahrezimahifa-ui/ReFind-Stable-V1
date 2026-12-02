@@ -66,6 +66,14 @@ final class AuthContractTest extends TestCase
         $this->withSession(['_token' => $this->token()])->withHeaders(['X-CSRF-Token' => $this->token(), 'Origin' => 'https://example.invalid'])->post('/api/auth.php', ['action' => 'login'])->assertStatus(403)->assertJsonPath('code', 'csrf_invalid');
     }
 
+    public function test_explicit_logout_clears_browser_cache_and_invalidates_identity(): void
+    {
+        $this->authenticated()->withHeaders(['X-CSRF-Token' => $this->token()])
+            ->post('/api/auth.php', ['action' => 'logout'])->assertOk()
+            ->assertHeader('Clear-Site-Data', '"cache"')->assertJsonPath('authenticated', false);
+        $this->get('/api/session.php')->assertOk()->assertJsonPath('authenticated', false);
+    }
+
     public function test_idle_expiry_clears_identity(): void
     {
         $this->authenticated(1, ['last_seen' => now()->timestamp - 1800])->get('/api/items.php')->assertStatus(401)->assertJsonPath('code', 'authentication_required');

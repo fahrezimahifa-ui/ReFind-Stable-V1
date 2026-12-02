@@ -104,19 +104,22 @@ final class RegistrationService
             throw new ContractError('Use the account creation form.', 400, 'invalid_request');
         }
         $field = fn (string $k, string $m) => $this->field($k, $m);
-        $name = AccountService::profileName($data, $field);
+        $name = AccountService::profileName($data, $field, 'Enter your full name.');
         $email = $data['email'] ?? '';
         if (! is_string($email) || ! mb_check_encoding($email, 'UTF-8')) {
-            $this->field('email', 'Enter a valid email address.');
+            $this->field('email', 'Enter your email address.');
         }
         $email = mb_strtolower(trim($email), 'UTF-8');
+        if ($email === '') {
+            $this->field('email', 'Enter your email address.');
+        }
         if (strlen($email) > 150 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $this->field('email', 'Enter a valid email address of at most 150 characters.');
         }
         $password = AccountService::password($data, 'password', $field, true);
         $confirm = AccountService::password($data, 'confirm_password', $field);
         if (! hash_equals($password, $confirm)) {
-            $this->field('confirm_password', 'The password confirmation does not match.');
+            $this->field('confirm_password', 'Passwords do not match.');
         }
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $conflict = fn () => new ContractError('An account could not be created with these details. Try another email or log in.', 409, 'registration_conflict');

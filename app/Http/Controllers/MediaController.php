@@ -18,14 +18,14 @@ final class MediaController
         $id = Contract::id($r->query('id'));
         $width = null;
         if ($r->has('w')) {
-            if ($r->query('w') !== '480' || $r->query('kind') !== 'item') {
+            if (! in_array($r->query('w'), ['160', '480'], true) || ! in_array($r->query('kind'), ['item', 'claim'], true)) {
                 throw new ContractError('Invalid photo size.', 400);
-            }$width = 480;
+            }$width = (int) $r->query('w');
         }
         if ($r->query('kind') === 'item') {
             $u = $auth->require();
-            $photo = DB::selectOne('SELECT file_path,photo_kind FROM item_photos WHERE photo_id=?', [$id]);
-            if ($photo && $photo->photo_kind === 'OWNERSHIP' && ! $policy->privateEvidence($u)) {
+            $photo = DB::selectOne('SELECT p.file_path,p.photo_kind,i.reporter_user_id FROM item_photos p JOIN items i ON i.item_id=p.item_id WHERE p.photo_id=?', [$id]);
+            if ($photo && $photo->photo_kind === 'OWNERSHIP' && ! $policy->itemPrivatePhoto($u, (int) $photo->reporter_user_id)) {
                 throw new ContractError('This action is not available to your role.', 403, 'forbidden');
             }$collection = ($photo->photo_kind ?? '') === 'OWNERSHIP' ? 'evidence' : 'items';
         } elseif ($r->query('kind') === 'claim') {
@@ -50,7 +50,7 @@ final class MediaController
             $mime = 'image/jpeg';
         }
         $etag = '"'.hash('sha256', $photo->file_path.'|'.filesize($path).'|'.filemtime($path).'|'.($width ?? 0)).'"';
-        $headers = ['Cache-Control' => 'private, no-cache', 'ETag' => $etag, 'X-Content-Type-Options' => 'nosniff'];
+        $headers = ['Cache-Control' => $collection === 'items' ? 'private, max-age=2592000, immutable' : 'private, no-cache', 'ETag' => $etag, 'X-Content-Type-Options' => 'nosniff'];
         if (in_array($etag, array_map('trim', explode(',', $r->header('If-None-Match', ''))), true)) {
             return response('', 304, $headers);
         }
@@ -73,7 +73,7 @@ final class MediaController
             throw new ContractError('Picture not found.', 404, 'not_found');
         }
 
-        return response()->file($this->path($relative), Contract::headers() + ['Content-Type' => 'image/jpeg'])->setPrivate();
+        return response()->file($this->path($relative), array_replace(Contract::headers(), ['Cache-Control' => 'private, max-age=2592000, immutable', 'Content-Type' => 'image/jpeg']))->setPrivate();
     }
 
     private function path(string $relative): string

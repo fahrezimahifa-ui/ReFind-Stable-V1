@@ -6,6 +6,8 @@ final class AcademicSnapshot
 {
     private const TABLES = ['users', 'buildings', 'categories', 'item_statuses', 'campus_locations', 'location_floors', 'items', 'item_photos', 'item_matches', 'claims', 'claim_photos', 'handovers', 'notifications', 'item_status_history', '_workspace_owner', '_write_operations', '_foundation_probe'];
 
+    private const OPTIONAL_TABLES = ['claim_messages', 'item_photo_embeddings'];
+
     private static function synthetic(): bool
     {
         return in_array(Workspace::profile()['profile'], ['academic-dev', 'academic-test', ...Workspace::DEV_PROFILES], true);
@@ -63,9 +65,20 @@ final class AcademicSnapshot
         }
     }
 
-    private static function tables(): array
+    private static function tables(PDO $pdo): array
     {
-        return Workspace::profile()['profile'] === 'academic-test' ? self::TABLES : array_values(array_diff(self::TABLES, ['_foundation_probe']));
+        $base = Workspace::profile()['profile'] === 'academic-test' ? self::TABLES : array_values(array_diff(self::TABLES, ['_foundation_probe']));
+        // Final-schema tables (tools/schema-final.php) join snapshots only where they exist, so snapshots taken
+        // before the migration still restore after `schema-final.php down`.
+        foreach (self::OPTIONAL_TABLES as $table) {
+            $s = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+            $s->execute([$table]);
+            if ((int) $s->fetchColumn() === 1) {
+                $base[] = $table;
+            }
+        }
+
+        return $base;
     }
 
     public static function admin(): PDO
@@ -116,7 +129,7 @@ final class AcademicSnapshot
     {
         self::assertTarget($pdo);
         $out = ['version' => 1, 'profile' => Workspace::profile()['profile'], 'database' => Workspace::profile()['database'], 'workspace_id' => Workspace::profile()['workspace_id'], 'tables' => [], 'media' => self::media()];
-        foreach (self::tables() as $table) {
+        foreach (self::tables($pdo) as $table) {
             $out['tables'][$table] = ['ddl' => $pdo->query('SHOW CREATE TABLE `'.$table.'`')->fetch(PDO::FETCH_NUM)[1], 'rows' => $pdo->query('SELECT * FROM `'.$table.'` ORDER BY 1')->fetchAll(PDO::FETCH_ASSOC)];
         }
 
@@ -162,7 +175,7 @@ final class AcademicSnapshot
         if (hash('sha256', $e['payload']) !== $e['sha256']) {
             throw new RuntimeException('Snapshot integrity failed.');
         }$data = json_decode($e['payload'], true, 64, JSON_THROW_ON_ERROR);
-        if ($data['profile'] !== Workspace::profile()['profile'] || $data['database'] !== Workspace::profile()['database'] || $data['workspace_id'] !== Workspace::profile()['workspace_id'] || array_keys($data['tables']) !== self::tables()) {
+        if ($data['profile'] !== Workspace::profile()['profile'] || $data['database'] !== Workspace::profile()['database'] || $data['workspace_id'] !== Workspace::profile()['workspace_id'] || array_keys($data['tables']) !== self::tables($pdo)) {
             throw new RuntimeException('Foreign restore refused.');
         }
         foreach ($data['tables'] as $table => $snapshot) {
@@ -180,7 +193,7 @@ final class AcademicSnapshot
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         try {
             $pdo->beginTransaction();
-            foreach (array_reverse(self::tables()) as $table) {
+            foreach (array_reverse(self::tables($pdo)) as $table) {
                 $pdo->exec('DELETE FROM `'.$table.'`');
             }
             foreach ($data['tables'] as $table => $snapshot) {

@@ -178,6 +178,12 @@ if ($action === 'status') {
     if (! $baseline) {
         throw new RuntimeException('No demo baseline has been saved.');
     }
+    // A baseline saved before the final schema (tools/schema-final.php) cannot restore onto the migrated tables.
+    $s = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+    $s->execute(['claim_messages']);
+    if ((int) $s->fetchColumn() === 1 && ! str_contains((string) file_get_contents($storage.'/snapshots/'.$baseline['snapshot'].'.json'), 'claim_messages')) {
+        throw new RuntimeException('The baseline predates the final schema: run schema-final.php down --discard-new-data, then restore-baseline, then schema-final.php up (and save-baseline --replace to keep the migrated form).');
+    }
     AcademicSnapshot::restore($pdo, $baseline['snapshot']);
     // Move the restored story to today so upcoming pickups stay upcoming: one whole-day shift for every date.
     $days = (int) (new DateTimeImmutable($baseline['campus_day'], $campus))->diff(new DateTimeImmutable((new DateTimeImmutable('now', $campus))->format('Y-m-d'), $campus))->format('%r%a');

@@ -11,9 +11,9 @@ use Illuminate\Database\ConnectionInterface;
  * claim_status, review_note, reviewed_at, updated_at and the ordered evidence IDs. claims.updated_at has
  * second precision, so PENDING -> NEED_MORE_INFO -> PENDING (same answer, link and evidence) within one second
  * recreates an older token and a stale/repeated BM decision can pass. Deliberate, documented divergence
- * (pending sign-off): Laravel also hashes the latest claimant CLAIM_SUBMITTED notification ID ('submission',
- * 0 for legacy rows without one). Every submit/resubmit inserts exactly one, so each claimant revision is
- * distinct. Compare per-system token behaviour, never raw token equality with native.
+ * (pending sign-off): Laravel also hashes the latest submission/queue notification ID ('submission',
+ * 0 for legacy rows without one). Every submit/resubmit inserts a CLAIM_QUEUED row, so each claimant revision is
+ * distinct even after self-echo CLAIM_SUBMITTED notifications were removed. Compare per-system token behaviour, never raw token equality with native.
  */
 final class ClaimRevision
 {
@@ -45,7 +45,7 @@ final class ClaimRevision
     public static function compute(ConnectionInterface $db, array $claim): string
     {
         $evidence = array_map(fn ($row) => (int) $row->claim_photo_id, $db->select('SELECT claim_photo_id FROM claim_photos WHERE claim_id=? ORDER BY claim_photo_id', [(int) $claim['claim_id']]));
-        $submission = (int) $db->selectOne("SELECT COALESCE(MAX(notification_id),0) AS id FROM notifications WHERE claim_id=? AND user_id=? AND notification_type='CLAIM_SUBMITTED'", [(int) $claim['claim_id'], (int) $claim['claimant_user_id']])->id;
+        $submission = (int) $db->selectOne("SELECT COALESCE(MAX(notification_id),0) AS id FROM notifications WHERE claim_id=? AND ((user_id=? AND notification_type='CLAIM_SUBMITTED') OR notification_type='CLAIM_QUEUED')", [(int) $claim['claim_id'], (int) $claim['claimant_user_id']])->id;
 
         return self::digest($claim, $evidence, $submission);
     }

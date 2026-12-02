@@ -89,7 +89,7 @@ final class PickupContractTest extends TestCase
             $mine = $this->getJson('/api/handovers.php')->assertOk()->json();
             $this->assertSame(1, $mine['total']);
             $record = $mine['handovers'][0];
-            $this->assertSame([(string) $handover, (string) $claim, (string) $found, (string) $lost, 'PENDING', '38'], [$record['handover_id'], $record['claim_id'], $record['item_id'], $record['related_lost_item_id'], $record['handover_status'], $record['pickup_location_id']]);
+            $this->assertSame([(string) $handover, (string) $claim, (string) $found, (string) $lost, 'PENDING', '35'], [$record['handover_id'], $record['claim_id'], $record['item_id'], $record['related_lost_item_id'], $record['handover_status'], $record['pickup_location_id']]);
             foreach (['claimant_email', 'claimant_student_id', 'revision', 'operations', 'audit', 'claim_status', 'claimant_user_id'] as $private) {
                 $this->assertArrayNotHasKey($private, $record, 'claimant view omits '.$private);
             }
@@ -173,7 +173,7 @@ final class PickupContractTest extends TestCase
             $this->assertSame(['SCHEDULED', '36', $utc, (string) $this->bm, 'Pickup scheduled by BM.', null], [$row['handover_status'], (string) $row['pickup_location_id'], $row['scheduled_at'], (string) $row['handled_by_user_id'], $row['notes'], $row['completed_at']]);
             $note = 'Pickup appointment scheduled or updated.';
             $this->assertSame([[$found, 'HANDOVER', $note, $this->bm], [$lost, 'HANDOVER', $note, $this->bm]], $this->historySince($h), 'both locked reports receive the history row');
-            $message = 'BM #'.$this->bm.' schedule. Before: PENDING / location 38 / unscheduled. After: SCHEDULED / location 36 / '.$iso.'.';
+            $message = 'BM #'.$this->bm.' schedule. Before: PENDING / location 35 / unscheduled. After: SCHEDULED / location 36 / '.$iso.'.';
             $this->assertSame([[$bm2, 'HANDOVER_SCHEDULE', 'Pickup scheduled', $message, $found, $claim], [$this->studentA, 'HANDOVER_SCHEDULE', 'Pickup scheduled', $message, $found, $claim]], $this->notificationsSince($n));
             $event = PickupEvent::parse($message);
             $this->assertSame(['schedule', 'PENDING', 'SCHEDULED', 'Gedung B', $iso, ''], [$event['operation'], $event['before']['status'], $event['after']['status'], $event['after']['location'], $event['after']['scheduled_at'], $event['reason']]);
@@ -226,7 +226,7 @@ final class PickupContractTest extends TestCase
             $this->assertCount(2, $this->rows('SELECT item_id FROM items WHERE item_id IN (?,?) AND resolved_at IS NOT NULL', [$found, $lost]));
             $this->assertSame([[$found, 'RESOLVED', 'Verified item returned; handover completed.', $this->bm], [$lost, 'RESOLVED', 'Verified item returned; handover completed.', $this->bm]], $this->historySince($h));
             $notes = $this->notificationsSince($n);
-            $this->assertSame([$this->studentB, 'STATUS_CHANGED', 'Returned', 'Your report is now: Returned.', $found, null], $notes[0]);
+            $this->assertSame([$this->studentB, 'STATUS_CHANGED', 'Returned', 'Your Found report "Grey keyboard found" has been returned to its verified owner.', $found, null], $notes[0]);
             $this->assertSame([[$bm2, 'HANDOVER_COMPLETE', 'Item returned'], [$this->studentA, 'HANDOVER_COMPLETE', 'Item returned']], array_map(fn ($x) => array_slice($x, 0, 3), array_slice($notes, 1)));
             $this->assertCount(3, $notes);
             $this->asUser($this->bm);
@@ -277,7 +277,7 @@ final class PickupContractTest extends TestCase
             $note = 'Pickup released by Building Management; the report is available again.';
             $this->assertSame([[$found, 'OPEN', $note, $this->bm], [$lost, 'OPEN', $note, $this->bm]], $this->historySince($h));
             $this->assertSame([
-                [$this->studentB, 'STATUS_CHANGED', 'Reported', 'Your report is now: Reported.', $found, null],
+                [$this->studentB, 'STATUS_CHANGED', 'Reported', 'Your Found report "Grey keyboard found" is now Reported and available again.', $found, null],
                 [$this->studentA, 'HANDOVER_RELEASE', 'Pickup released', 'BM #'.$this->bm.' release. Before: SCHEDULED / location 38 / '.$iso.'. After: RELEASED / location none / unscheduled. Reason: '.$reason, $found, $claim],
             ], $this->notificationsSince($n));
             // Release is final for that claimant; the Found report is claimable again by others.

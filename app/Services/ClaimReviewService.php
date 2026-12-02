@@ -122,15 +122,18 @@ final class ClaimReviewService
         }
         $db->update('UPDATE claims SET claim_status=?,reviewed_by_user_id=?,review_note=?,reviewed_at=UTC_TIMESTAMP() WHERE claim_id=?', [$status, $actor, $note, $id]);
         $handoverId = null;
+        $title = mb_substr(trim((string) $found['title']), 0, 120);
+        $resolvedClaimIds = [$id];
         if ($decision === 'approved') {
             $handoverId = $this->createApprovedPickup($context, $locked, $claim, $actor);
             foreach ($active as $other) {
                 if ((int) $other->claim_id === $id) {
                     continue;
                 }
+                $resolvedClaimIds[] = (int) $other->claim_id;
                 $reason = 'Another ownership claim was verified by Building Management.';
                 $db->update("UPDATE claims SET claim_status='REJECTED',reviewed_by_user_id=?,review_note=?,reviewed_at=UTC_TIMESTAMP() WHERE claim_id=?", [$actor, $reason, (int) $other->claim_id]);
-                $this->effects->notify((int) $other->claimant_user_id, 'CLAIM_REJECTED', 'Claim closed', $reason, $foundId, (int) $other->claim_id);
+                $this->effects->notify((int) $other->claimant_user_id, 'CLAIM_REJECTED', 'Claim closed', 'Another ownership claim for "'.$title.'" was verified by Building Management.', $foundId, (int) $other->claim_id);
             }
             if ($lostId) {
                 $sharedNow = $db->select(str_replace('ORDER BY claim_id', 'ORDER BY claim_id FOR UPDATE', self::SHARED), [$lostId, $id]);
@@ -140,6 +143,7 @@ final class ClaimReviewService
                 }
                 $reason = 'Closed because your linked Lost report was matched to another approved claim.';
                 foreach ($sharedNow as $other) {
+                    $resolvedClaimIds[] = (int) $other->claim_id;
                     $db->update("UPDATE claims SET claim_status='REJECTED',reviewed_by_user_id=?,review_note=?,reviewed_at=UTC_TIMESTAMP() WHERE claim_id=?", [$actor, $reason, (int) $other->claim_id]);
                     $otherFound = &$locked[(int) $other->item_id];
                     if (! $db->selectOne("SELECT claim_id FROM claims WHERE item_id=? AND claim_status IN ('PENDING','NEED_MORE_INFO') LIMIT 1", [(int) $other->item_id]) && $otherFound['status_code'] === 'VERIFICATION') {
@@ -148,7 +152,7 @@ final class ClaimReviewService
                     unset($otherFound);
                 }
                 if ($sharedNow) {
-                    $this->effects->notify((int) $claim['claimant_user_id'], 'CLAIM_REJECTED', 'Other claims closed', count($sharedNow).' other claim(s) that used the same Lost report were closed because this claim was approved.', $foundId, (int) $sharedNow[0]->claim_id);
+                    $this->effects->notify((int) $claim['claimant_user_id'], 'CLAIM_REJECTED', 'Other claims closed', count($sharedNow).' other claim(s) that used the same Lost report were closed because your claim for "'.$title.'" was approved.', $foundId, (int) $sharedNow[0]->claim_id);
                 }
             }
             $assigned = $lostId ? [$foundId, $lostId] : [$foundId];
@@ -176,6 +180,7 @@ final class ClaimReviewService
             }
             $this->effects->notify((int) $claim['claimant_user_id'], 'CLAIM_NEEDS_INFO', 'More info requested', $note, $foundId, $id);
         }
+        $this->effects->markClaimQueuedRead($resolvedClaimIds);
 
         return ['id' => (string) $id, 'status' => $status, 'handover_id' => $handoverId];
     }
@@ -205,7 +210,9 @@ final class ClaimReviewService
             unset($lost);
         }
         $this->effects->statusChange($found, 'HANDOVER', $actor, 'Ownership verified by Building Management. Item is ready for pickup.');
-        $db->insert("INSERT INTO handovers(claim_id,pickup_location_id,handled_by_user_id,notes) VALUES (?,?,?,'Awaiting a pickup appointment.')", [(int) $claim['claim_id'], $found['location_id'] ? (int) $found['location_id'] : null, $actor]);
+        $desk = $db->selectOne("SELECT location_id FROM campus_locations WHERE location_kind='AREA' AND is_active=1 AND (location_code='gedung-a' OR location_name='Gedung A') ORDER BY location_code='gedung-a' DESC, location_id LIMIT 1");
+        $pickupLocationId = $desk ? (int) $desk->location_id : ($found['location_id'] ? (int) $found['location_id'] : null);
+        $db->insert("INSERT INTO handovers(claim_id,pickup_location_id,handled_by_user_id,notes) VALUES (?,?,?,'Awaiting a pickup appointment.')", [(int) $claim['claim_id'], $pickupLocationId, $actor]);
         // Later history/notification inserts also change the insert ID, so capture it immediately.
         $handoverId = (string) $db->getPdo()->lastInsertId();
         unset($found);

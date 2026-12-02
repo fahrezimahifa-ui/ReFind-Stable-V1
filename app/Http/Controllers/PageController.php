@@ -9,9 +9,34 @@ use App\Services\SafeReturnUrl;
 use App\Support\ClaimStages;
 use App\Support\Contract;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class PageController
 {
+    public static function asset(string $path): string
+    {
+        $clean = ltrim($path, '/');
+        $full = public_path($clean);
+        $mtime = @filemtime($full);
+
+        return $mtime ? $clean.'?v='.$mtime : $clean;
+    }
+
+    private function navData(Request $r, AuthService $auth, ?\App\Models\User $u, string $page): array
+    {
+        return [
+            'NAV_USER' => $u ? $auth->identity($u) : null,
+            'NAV_PAGE' => $page,
+            'NAV_UNREAD' => $u ? (int) DB::selectOne('SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0', [$u->user_id])->n : 0,
+            'NAV_ORIGIN' => $r->query('origin') === 'notifications' ? 'notifications' : '',
+        ];
+    }
+
+    public function speculationRules()
+    {
+        return response('{"prefetch":[{"where":{"href_matches":"/*.html"},"eagerness":"moderate"}]}', 200, ['Content-Type' => 'application/speculationrules+json'] + Contract::headers(false));
+    }
+
     public function show(Request $r, AuthService $auth, SafeReturnUrl $urls)
     {
         $route = strtolower(trim($r->path(), '/'));
@@ -32,7 +57,7 @@ final class PageController
             return redirect('/login.html?return='.rawurlencode($urls->safeReturn($r->getRequestUri())));
         }
         if ($def['roles'] && ! in_array($u->role, $def['roles'], true)) {
-            return response()->view('message', ['TITLE' => 'Access not available', 'MESSAGE' => 'This page belongs to another role.', 'BACK_URL' => $urls->landingUrl($user), 'BASE_PATH' => '/'], 403, Contract::headers(false));
+            return response()->view('message', ['TITLE' => 'Access not available', 'MESSAGE' => 'This page belongs to another role.', 'BACK_URL' => $urls->landingUrl($user), 'BASE_PATH' => '/'] + $this->navData($r, $auth, $u, 'message'), 403, Contract::headers(false));
         }
         if ($user && ($route === 'login.html' || ($route === 'index.html' && $u->role === 'BUILDING_MANAGEMENT'))) {
             return redirect($route === 'login.html' ? $urls->safeReturn($r->query('return', ''), $user) : $urls->landingUrl($user));
@@ -42,9 +67,10 @@ final class PageController
         // The claim form exists only where the Phase 6 Student stage is enabled (fail closed elsewhere).
         $served = array_merge(['home.html', 'login.html', 'browse.html', 'item.html', 'report.html', 'my-reports.html', 'bm.html'], ClaimStages::has('student') ? ['claim.html'] : [], ClaimStages::has('pickup') ? ['notifications.html'] : [], ClaimStages::has('history') ? ['history.html'] : [], ClaimStages::has('account') ? ['profile.html', 'settings.html'] : [], RegistrationService::available() ? ['register.html'] : []);
         if ($unsupportedBmTab || ! in_array($def['page'], $served, true)) {
-            return response()->view('message', ['TITLE' => 'Not available in this proof of concept', 'MESSAGE' => 'This workflow is reserved for a later reviewed migration phase.', 'BACK_URL' => $u->role === 'BUILDING_MANAGEMENT' ? '/browse.html' : '/index.html', 'BASE_PATH' => '/'], 501, Contract::headers(false));
+            return response()->view('message', ['TITLE' => 'Not available in this proof of concept', 'MESSAGE' => 'This workflow is reserved for a later reviewed migration phase.', 'BACK_URL' => $u->role === 'BUILDING_MANAGEMENT' ? '/browse.html' : '/index.html', 'BASE_PATH' => '/'] + $this->navData($r, $auth, $u, 'message'), 501, Contract::headers(false));
         }
+        $pageName = basename($def['page'], '.html');
 
-        return response()->view(basename($def['page'], '.html'), ['BASE_PATH' => '/', 'CLAIMS_READ_ONLY' => ClaimStages::has('student') ? 'false' : 'true', 'BM_DECISIONS' => implode(' ', ClaimStages::decisions()), 'HANDOVERS_UNAVAILABLE' => ClaimStages::has('pickup') ? 'false' : 'true', 'STAFF_REPORTS_UNAVAILABLE' => ClaimStages::has('status') ? 'false' : 'true', 'NOTIFICATIONS_READ_ONLY' => ClaimStages::has('notifications') ? 'false' : 'true'], 200, Contract::headers(false));
+        return response()->view($pageName, ['BASE_PATH' => '/', 'USER_ROLE' => $u ? $u->role : '', 'CLAIMS_READ_ONLY' => ClaimStages::has('student') ? 'false' : 'true', 'BM_DECISIONS' => implode(' ', ClaimStages::decisions()), 'HANDOVERS_UNAVAILABLE' => ClaimStages::has('pickup') ? 'false' : 'true', 'STAFF_REPORTS_UNAVAILABLE' => ClaimStages::has('status') ? 'false' : 'true', 'NOTIFICATIONS_READ_ONLY' => ClaimStages::has('notifications') ? 'false' : 'true'] + $this->navData($r, $auth, $u, $pageName), 200, Contract::headers(false) + ['Speculation-Rules' => '"/speculation-rules.json"']);
     }
 }

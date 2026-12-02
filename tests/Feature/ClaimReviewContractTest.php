@@ -79,6 +79,9 @@ final class ClaimReviewContractTest extends TestCase
             $this->assertSame('VERIFICATION', $this->itemStatus($found));
             $this->assertSame([[$found, 'VERIFICATION', 'Ownership review requested additional detail.', $this->bm]], $this->historySince($h));
             $this->assertSame([[$this->studentA, 'CLAIM_NEEDS_INFO', 'More info requested', self::NOTE, $found, $claim]], $this->notificationsSince($n));
+            if (\App\Support\ClaimStages::has('notifications')) {
+                $this->assertSame([], $this->rows("SELECT notification_id FROM notifications WHERE claim_id=? AND notification_type='CLAIM_QUEUED' AND is_read=0", [$claim]));
+            }
             $this->assertStringNotContainsString(self::NOTE, json_encode($this->rows('SELECT note FROM item_status_history')), 'Private review note stays out of public history');
             // Repeated and ineligible decisions.
             $this->assertError($this->staffPost($valid), 409, 'state_conflict', $stale);
@@ -113,6 +116,9 @@ final class ClaimReviewContractTest extends TestCase
             $this->assertSame('OPEN', $this->itemStatus($found));
             $this->assertSame([[$found, 'OPEN', 'Ownership claim rejected after manual review.', $this->bm]], $this->historySince($h));
             $this->assertSame([[$this->studentA, 'CLAIM_REJECTED', 'Claim rejected', self::NOTE, $found, $claim]], $this->notificationsSince($n));
+            if (\App\Support\ClaimStages::has('notifications')) {
+                $this->assertSame([], $this->rows("SELECT notification_id FROM notifications WHERE claim_id=? AND notification_type='CLAIM_QUEUED' AND is_read=0", [$claim]));
+            }
             $this->assertError($this->decide($claim, 'rejected'), 409, 'state_conflict', 'This claim is no longer eligible for that decision.');
             $this->asUser($this->studentA);
             $this->assertError($this->submit(['itemId' => (string) $found, 'answer' => 'Synthetic identifying detail for review.']), 409, 'claim_final');

@@ -4,13 +4,14 @@ $(async function () {
   const handoversAvailable = document.body.dataset.handoversUnavailable !== 'true', reportsAvailable = document.body.dataset.staffReportsUnavailable !== 'true';
   const tabsAvailable = ['claims', ...(reportsAvailable ? ['reports'] : []), ...(handoversAvailable ? ['handover'] : [])], claimsOnly = tabsAvailable.length === 1;
   const decisionsAllowed = (document.body.dataset.bmDecisions || '').split(' ').filter(Boolean), claimsReadOnly = decisionsAllowed.length === 0;
-  let tab = tabsAvailable.includes(params.get('tab')) ? params.get('tab') : 'claims';
-  let selected = params.get(tab === 'claims' ? 'claim' : tab === 'reports' ? 'report' : 'handover') || null;
+  const rawTab = params.get('tab') === 'pickups' ? 'handover' : params.get('tab');
+  let tab = tabsAvailable.includes(rawTab) ? rawTab : 'claims';
+  let selected = params.get(tab === 'claims' ? 'claim' : tab === 'reports' ? 'report' : 'handover') || (tab === 'handover' ? params.get('pickup') : null) || null;
   let pinned = Boolean(selected), initialFocus = Boolean(selected), current = null, page = 1;
-  let request = 0, detailRequest = 0, saving = false, operation = null, refs, trigger = null, timer;
-  let photo = null, photoData = null; // Reports-tab photo search (round 5)
+  let request = 0, detailRequest = 0, countRequest = 0, countsLoaded = false, saving = false, operation = null, refs, trigger = null, timer;
+  let photo = null, photoData = null, reportType = ''; // Reports-tab photo search (round 5) & type filter (UX-31)
   const drafts = new Map();
-  const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel appointment', complete:'Confirm item returned', release:'Release pickup'};
+  const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel pickup schedule', complete:'Confirm item returned', release:'Release pickup'};
   const done = {approved:'Claim approved.', rejected:'Claim rejected.', need_more_info:'More information requested from the claimant.', status:'Report status updated.', schedule:'Pickup scheduled.', reschedule:'Pickup rescheduled.', cancel_schedule:'Appointment cancelled. Ownership stays approved.', complete:'Item return confirmed.', release:'Pickup released. The report and any linked Lost report are available again.'};
   const titles = {claims:'Review Queue', reports:'Report review', handover:'Pickups'};
   const terminalStatuses = ['RESOLVED','UNCLAIMED_CLOSED'];
@@ -62,15 +63,56 @@ $(async function () {
   }
   function error(e) {
     if (e.status === 401) { location.replace(app.loginUrl()); return; }
+    $('#bm-queue-list').removeAttr('aria-busy');
     feedback(e.message || String(e)); $('#bm-retry').prop('hidden', false); $('#bm-loading').prop('hidden', true);
   }
   const emptyDetail = (title = 'Choose a record', message = claimsReadOnly ? 'Select a claim to see its details.' : 'Select a card to see its details and next steps.') => U.empty(title, message);
   function setView(view) { $('.bm-layout').attr('data-mobile-view', view); }
+  function syncReportType() {
+    $('#bm-report-type').prop('hidden', tab !== 'reports' || Boolean(photo?.active()));
+    $('[data-bm-report-type]').each(function () {
+      const active = ($(this).attr('data-bm-report-type') || '') === reportType;
+      $(this).toggleClass('active', active).attr('aria-pressed', String(active));
+    });
+  }
+  function applyTabCount(selector, count, noun, overdue = 0) {
+    const badge = $(selector);
+    if (!badge.length || count === null || count === undefined || Number.isNaN(Number(count))) return;
+    const n = Number(count), late = Number(overdue || 0);
+    badge.empty().append(document.createTextNode(String(n)));
+    if (late > 0) badge.append($('<span>').addClass('visually-hidden').text(', ' + late + ' overdue'));
+    badge.toggleClass('is-overdue', late > 0).attr('title', late > 0 ? U.plural(n, 'active ' + noun) + ' (' + late + ' overdue)' : U.plural(n, 'active ' + noun)).prop('hidden', false);
+  }
+  async function refreshTabCounts(hint = null) {
+    const seq = ++countRequest;
+    const haveClaims = hint?.claimsCounts != null;
+    const haveHandovers = hint?.handoverActive != null;
+    if (haveClaims) {
+      const c = hint.claimsCounts;
+      applyTabCount('#bm-count-claims', Number(c.PENDING || 0) + Number(c.NEED_MORE_INFO || 0), 'claim');
+    }
+    if (haveHandovers && handoversAvailable) {
+      applyTabCount('#bm-count-handover', hint.handoverActive.total, 'pickup', (hint.handoverActive.handovers || []).filter(U.pickupPastDue).length);
+    }
+    const jobs = [];
+    if (!haveClaims) jobs.push(get('staff.php', {resource:'claims', status:'active', limit:1}).then(d => {
+      if (seq !== countRequest) return;
+      const c = d.counts || {};
+      applyTabCount('#bm-count-claims', d.counts ? Number(c.PENDING || 0) + Number(c.NEED_MORE_INFO || 0) : d.total, 'claim');
+    }).catch(() => {}));
+    if (!haveHandovers && handoversAvailable) jobs.push(get('handovers.php', {status:'active', limit:48}).then(d => {
+      if (seq !== countRequest) return;
+      applyTabCount('#bm-count-handover', d.total, 'pickup', (d.handovers || []).filter(U.pickupPastDue).length);
+    }).catch(() => {}));
+    if (jobs.length) await Promise.all(jobs);
+    if (seq === countRequest) countsLoaded = true;
+  }
   function syncUrl() {
     const query = {tab};
     // Search, filter and page live in the URL too, so a reload or a return from a report's public page keeps the queue.
     const q = $('#bm-search').val().trim(), status = $('#bm-state').val(), defaultStatus = $('#bm-state option').first().val();
     if (q) query.q = q;
+    if (tab === 'reports' && reportType) query.type = reportType;
     if (status && status !== defaultStatus) query.status = status;
     if (page > 1) query.page = page;
     // On phones an auto-selected record stays out of the URL until it is actually opened.
@@ -89,15 +131,16 @@ $(async function () {
     $('#bm-title').text('Review Queue'); // matches the nav item; the tabs and intro name the section
     $('#bm-intro').text(tab === 'handover' ? 'Arrange pickup, update appointments, and record the return to a verified owner.' : tab === 'reports' ? 'Check reports and choose the next available step.' : claimsReadOnly ? 'Review claim details and ownership evidence.' : 'Compare the identifying details, then record your decision.');
     $('#queue-title').text(tab === 'claims' ? 'Claims' : tab === 'reports' ? 'Reports' : 'Pickups');
-    $('#bm-search').attr('placeholder', tab === 'claims' ? 'Search item, claimant or area' : tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or pickup area');
+    $('#bm-search').attr('placeholder', tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or area');
     $('[data-bm-tab]').each(function () { const active = $(this).attr('data-bm-tab') === tab; $(this).toggleClass('active', active).attr('aria-pressed', String(active)); });
+    syncReportType();
   }
   // A labelled row of photo thumbnails; each opens large. Public photos pass U.thumbUrl so the row loads card-sized copies.
-  function evidence(urls, title, thumb = src => src, emptyText = 'No supporting images provided.') {
+  function evidence(urls, title, thumb = U.thumbUrl, emptyText = 'No supporting images provided.') {
     const section = $('<section>').addClass('bm-evidence-section').append($('<h3>').text(title)), photos = $('<div>').addClass('bm-evidence');
     if (!urls?.length) section.append($('<p>').addClass('small muted').text(emptyText));
-    else urls.forEach((src, index) => photos.append($('<button>').attr({type:'button','aria-label':'Enlarge ' + title + ' ' + (index + 1)}).append($('<img>').attr({src:thumb(src), alt:title + ' ' + (index + 1), loading:'lazy'})).on('click', function () {
-      trigger = this; $('#bm-evidence-title').text(title + ' ' + (index + 1)); $('#bm-evidence-image').attr({src, alt:title + ' ' + (index + 1)}); document.querySelector('#bm-evidence-dialog').showModal();
+    else urls.forEach((src, index) => photos.append($('<button>').attr({type:'button','aria-label':'Enlarge ' + title + ' ' + (index + 1)}).append(U.fadeImage($('<img>').attr({alt:title + ' ' + (index + 1), loading:'lazy',decoding:'async',width:480,height:360})).attr('src',thumb(src))).on('click', function () {
+      trigger = this; const image = this.querySelector('img'), width = image.naturalWidth && image.naturalWidth < 480 ? image.naturalWidth : 1200, height = Math.round(width*(image.naturalHeight||3)/(image.naturalWidth||4)); $('#bm-evidence-title').text(title + ' ' + (index + 1)); $('#bm-evidence-image').css('aspect-ratio',(image.naturalWidth||4)+'/'+(image.naturalHeight||3)).attr({width,height,src, alt:title + ' ' + (index + 1)}); document.querySelector('#bm-evidence-dialog').showModal();
     })));
     return section.append(photos);
   }
@@ -106,6 +149,47 @@ $(async function () {
   const group = (title, ...content) => $('<section>').addClass('bm-group').append(title ? $('<h3>').addClass('bm-group-title').text(title) : null, ...content);
   // A missing value reads as missing (muted), so it never outweighs its label.
   const placeholder = text => $('<span>').addClass('value-empty').text(text);
+  // The reporter's contact details (BM payloads only, UX-30) open from their name in a small card, so the record stays
+  // calm. Popover API: the browser closes it on Esc or an outside click. It is placed under the name with fixed
+  // coordinates (no CSS anchor positioning needed) and closes on scroll or resize so it never drifts from the name.
+  let personCards = 0;
+  function reporterContact(report) {
+    if (!report?.reporter_name) return placeholder('Not specified');
+    const box = $('<div>').addClass('bm-person');
+    if (!('reporter_email' in report)) return box.append(shell.identity(report.reporter_name, report.reporter_avatar_url));
+    const value = text => text ? document.createTextNode(text) : placeholder('Not specified');
+    const id = 'bm-person-card-' + (++personCards);
+    const card = $('<div>').attr({id, popover: 'auto', role: 'dialog', 'aria-label': 'Contact details for ' + report.reporter_name}).addClass('bm-person-card').append(
+      shell.identity(report.reporter_name, report.reporter_avatar_url),
+      $('<dl>').append(
+        $('<dt>').text('Email'), $('<dd>').append(report.reporter_email ? $('<a>').attr('href', 'mailto:' + report.reporter_email).text(report.reporter_email) : value('')),
+        $('<dt>').text('Student ID'), $('<dd>').append(value(report.reporter_student_id))));
+    const trigger = $('<button>').attr({type: 'button', popovertarget: id, title: 'Show contact details'}).addClass('bm-person-trigger').append(
+      shell.identity(report.reporter_name, report.reporter_avatar_url),
+      $('<svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'));
+    if (typeof card[0].showPopover !== 'function') {
+      // Without the Popover API the details simply show as rows under the name.
+      return box.append(shell.identity(report.reporter_name, report.reporter_avatar_url), card.removeAttr('popover role aria-label').addClass('is-inline').children('dl'));
+    }
+    const close = () => card[0].hidePopover();
+    card.on('beforetoggle', event => {
+      if (event.originalEvent.newState !== 'open') return;
+      const r = trigger[0].getBoundingClientRect(), width = Math.min(320, innerWidth - 16);
+      card[0].style.left = Math.max(8, Math.min(r.left, innerWidth - width - 8)) + 'px';
+      card[0].style.top = (r.bottom + 6) + 'px';
+    }).on('toggle', event => {
+      if (event.originalEvent.newState === 'open') {
+        const r = trigger[0].getBoundingClientRect(), height = card[0].offsetHeight;
+        if (r.bottom + 6 + height > innerHeight - 8 && r.top - height - 6 >= 8) card[0].style.top = (r.top - height - 6) + 'px';
+        addEventListener('scroll', close, {passive: true, capture: true, once: true});
+        addEventListener('resize', close, {once: true});
+      } else {
+        removeEventListener('scroll', close, {capture: true});
+        removeEventListener('resize', close);
+      }
+    });
+    return box.append(trigger, card);
+  }
   function field(title, text, extra = '') { return $('<section>').addClass('bm-field ' + extra).append($('<h3>').addClass('bm-field-label').text(title), $('<p>').toggleClass('value-empty', !text).text(text || 'Not specified')); }
   function block(title, text, priv = false) { return $('<div>').addClass('bm-block' + (priv ? ' private' : '')).append($('<h3>').text(title), $('<p>').toggleClass('value-empty', !text).text(text || 'No identifying detail recorded.')); }
   function meta(values) { const list = $('<dl>').addClass('detail-meta'); values.forEach(([title, value]) => list.append($('<div>').append($('<dt>').text(title), $('<dd>').append(value instanceof jQuery ? value : value ? document.createTextNode(String(value)) : placeholder('Not specified'))))); return list; }
@@ -131,7 +215,7 @@ $(async function () {
   async function openRecord(nextTab, id, afterSave = false) {
     if (!tabsAvailable.includes(nextTab) || saving && !afterSave) return;
     clearTimeout(timer); ++request; ++detailRequest;
-    tab = nextTab; selected = String(id); pinned = true; initialFocus = true; page = 1; current = null;
+    tab = nextTab; selected = String(id); pinned = true; initialFocus = true; page = 1; current = null; reportType = '';
     $('#bm-search').val(''); switchState(); setView('detail'); syncUrl(); await loadQueue(1, true);
   }
   const heading = title => $('<h2>').attr('title', title).text(U.titleParts(title).display);
@@ -142,9 +226,9 @@ $(async function () {
     // Three purposeful groups: who claims it, which item (details, every public photo, then its description), and the
     // ownership evidence side by side (the claimant's photos sit with their answer, opposite the finder's private clue).
     box.append(group('Claimant', meta([['Name',shell.identity(claim.claimant_name,claim.claimant_avatar_url)],['Email',claim.claimant_email],['Student ID',claim.claimant_student_id],['Submitted',U.date(claim.created_at,true)],...(claim.resubmitted_at ? [['Resubmitted',U.date(claim.resubmitted_at,true)]] : [])])));
-    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
+    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Reported by (Finder)',reporterContact(claim.item)],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
     box.append(group('Ownership evidence', claim.previous_request ? field('Your previous request · ' + U.date(claim.previous_request.at,true), claim.previous_request.note, 'bm-outcome') : null,
-      $('<div>').addClass('bm-compare').append(block('Claimant answer',claim.ownership_answer).append(evidence(claim.ownership_photos,"Claimant's private photos")), block("Finder's private clue",claim.item.verification_clue,true))));
+      $('<div>').addClass('bm-compare').append(block('Claimant answer',claim.ownership_answer).append(evidence(claim.ownership_photos,"Claimant's private photos")), block("Finder's private clue",claim.item.verification_clue,true).append(claim.item.ownership_photos?.length?evidence(claim.item.ownership_photos,"Finder's private photos"):null))));
     if (claim.lost) box.append($('<section>').addClass('bm-audit').append(block("Lost owner's ownership details",claim.lost.verification_clue,true).append(evidence(claim.lost.ownership_photos,"Lost owner's private photos")), U.navAction('Open linked report',U.itemUrl(claim.lost.item_id))));
     if (claim.review_note) box.append(field('Review note' + (claim.reviewed_at ? ' · ' + U.date(claim.reviewed_at,true) : ''), claim.review_note, 'bm-outcome'));
     if (claim.approval_blocked) box.append($('<p>').addClass('bm-locked-note').text(claim.approval_blocked));
@@ -153,12 +237,38 @@ $(async function () {
     [...claim.decisions].filter(action => decisionsAllowed.includes(action)).sort((a, b) => actionRank(a, claim) - actionRank(b, claim)).forEach(action => actions.append(actionButton(action,{kind:'claim',id:claim.claim_id,revision:claim.revision,record:claim})));
     if (claim.handover_id && handoversAvailable) actions.append($('<button>').addClass('btn btn-primary').attr('type','button').text('Open pickup').on('click', () => openRecord('handover', claim.handover_id)));
     if (!claim.decisions.length) box.append($('<p>').addClass('bm-locked-note').text(claim.claim_status === 'APPROVED' ? 'Ownership is approved. Continue to the pickup to arrange it or see the return record.' : claim.claim_status === 'WITHDRAWN' ? 'The claimant withdrew this claim. They may send a new one while the item is available.' : claim.claim_status === 'REJECTED' ? 'This claim was rejected. A rejection is final for this item.' : 'This decision is saved.'));
+    if (actions.children().length) box.append(actions);
+    return box;
+  }
+  function approvedSuccessDetail(info, nextClaim) {
+    const itemTitle = info.claim?.item?.title || info.claim?.title || 'Claim #' + info.claimId;
+    const claimant = info.claim?.claimant_name || 'the claimant';
+    const canSchedule = Boolean(info.handoverId && handoversAvailable);
+    const box = $('<article>').addClass('bm-decision-done').attr('data-approved-claim-id', info.claimId);
+    box.append(recordHeading(itemTitle, $('<div>').addClass('chips').append(U.stateChip('APPROVED', 'Approved'), U.demoChip(itemTitle))));
+    box.append($('<p>').addClass('bm-decision-done-copy').text(canSchedule
+      ? 'Ownership verified for ' + claimant + '. A pickup record has been created — schedule a time now or move on to the next claim.'
+      : 'Ownership verified for ' + claimant + '.'));
+    const actions = $('<div>').addClass('bm-decision-done-actions');
+    if (canSchedule) {
+      actions.append($('<a>').addClass('btn btn-primary').attr('href', app.base + 'admin.html?tab=handover&handover=' + encodeURIComponent(info.handoverId)).text('Schedule pickup now \u2192').on('click', event => {
+        event.preventDefault(); openRecord('handover', info.handoverId);
+      }));
+    }
+    if (nextClaim) {
+      actions.append($('<button>').addClass('btn btn-outline').attr('type', 'button').text('Review next claim').on('click', async () => {
+        if (saving) return;
+        selected = String(nextClaim.claim_id); pinned = false; $('#bm-selection-note').prop('hidden', true);
+        setView('detail'); await loadDetail(true);
+      }));
+    }
+    actions.append($('<button>').addClass('text-button').attr('type', 'button').text('View approved claim').on('click', () => openRecord('claims', info.claimId)));
     return box.append(actions);
   }
   function reportDetail(report) {
     // Two groups: the public report, then what only Building Management sees.
     const box = $('<article>').attr('data-detail-report-id',report.item_id).append(recordHeading(report.title,U.chips(report)),
-      group(null, meta([['Type',report.item_type === 'LOST' ? 'Lost' : 'Found'],[report.item_type === 'LOST' ? 'Last seen at' : 'Found at',U.locationText(report)],[report.item_type === 'LOST' ? 'Date lost' : 'Date found',U.eventDate(report)],['Reporter',shell.identity(report.reporter_name,report.reporter_avatar_url)]]), evidence(report.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', report.description)),
+      group(null, meta([['Type',report.item_type === 'LOST' ? 'Lost' : 'Found'],[report.item_type === 'LOST' ? 'Last seen at' : 'Found at',U.locationText(report)],[report.item_type === 'LOST' ? 'Date lost' : 'Date found',U.eventDate(report)],['Reporter',reporterContact(report)]]), evidence(report.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', report.description)),
       group(null, block(report.item_type === 'LOST' ? 'Ownership details' : 'Private clue',report.verification_clue,true).append(evidence(report.ownership_photos,'Private photos'))));
     const actions = $('<div>').addClass('bm-detail-actions');
     if (report.allowed_statuses.length) actions.append(actionButton('status',{kind:'report',id:report.item_id,revision:report.revision,record:report}));
@@ -171,7 +281,8 @@ $(async function () {
     }
     actions.append($('<a>').addClass('btn btn-outline').attr('href',U.itemUrl(report.item_id)).text('Public detail'));
     const list = $('<ol>'); report.history.forEach(event => list.append($('<li>').append($('<strong>').text(event.status), $('<p>').text(U.date(event.at,true) + (event.note ? ' · ' + event.note : '')))));
-    return box.append(actions,$('<section>').addClass('bm-audit').append($('<h3>').text('Status history'),list));
+    if (actions.children().length) box.append(actions);
+    return box.append($('<section>').addClass('bm-audit').append($('<h3>').text('Status history'),list));
   }
   function localInput(value) {
     if (!value) return '';
@@ -179,18 +290,40 @@ $(async function () {
     const part = name => parts.find(p => p.type === name).value;
     return part('year') + '-' + part('month') + '-' + part('day') + 'T' + part('hour') + ':' + part('minute');
   }
+  // Live 24-hour WIB preview beneath the pickup date/time input (UX-32).
+  function formatCampusPreview(value) {
+    if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return '';
+    const d = new Date(value + ':00+07:00');
+    if (Number.isNaN(d.getTime())) return '';
+    const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Jakarta', weekday:'short', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(d);
+    const part = name => parts.find(p => p.type === name)?.value || '';
+    return part('weekday') + ', ' + part('day') + ' ' + part('month') + ' ' + part('year') + ' · ' + part('hour') + ':' + part('minute') + ' WIB';
+  }
+  function updateDatePreview() {
+    const text = formatCampusPreview($('#operation-date').val());
+    $('#operation-date-preview').text(text).prop('hidden', !text);
+  }
   // Default appointment: the next working day at 10:00 campus time.
   function nextWorkingSlot() {
     const today = localInput(new Date()).slice(0,10), d = new Date(today + 'T10:00:00+07:00');
     do d.setUTCDate(d.getUTCDate() + 1); while ([0,6].includes(new Date(d.getTime() + 7 * 3600000).getUTCDay()));
     return localInput(d);
   }
+  // Default pickup area: Building Management's service desk from reference data (UX-28), never a hard-coded ID.
+  function deskLocationId() {
+    const list = refs?.locations || [];
+    const deskText = String(refs?.pickup_desk?.location || '').toLowerCase();
+    const byDesk = deskText ? list.filter(l => l.name && new RegExp('(^|\\W)' + String(l.name).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|\\W)').test(deskText)).sort((a, b) => b.name.length - a.name.length)[0] : null;
+    const match = byDesk || list.find(l => /\bgedung\s*a\b/i.test(String(l.name || '')) || /^gedung[_ -]?a$/i.test(String(l.code || '')));
+    return match ? String(match.id) : '';
+  }
   function handoverDetail(record) {
     const returned = record.handover_status === 'COMPLETED', scheduled = record.handover_status === 'SCHEDULED';
     const notes = record.notes === 'Arrange pickup with Building Management.' ? 'Awaiting a pickup appointment.' : record.notes;
     const box = $('<article>').attr({'data-detail-handover-id':record.handover_id,'data-handover-status':record.handover_status}).append(recordHeading(record.title,$('<div>').addClass('chips').append(U.stateChip(record.handover_status,U.pickupNames[record.handover_status]),U.demoChip(record.title))),
-      // Two groups: who collects it, then the pickup itself (area, time, note).
+      // Three groups: who collects it, the item to verify at desk (Found at + public photos), then the pickup schedule/note.
       group('Verified claimant', $('<div>').addClass('bm-pickup-meta').append(meta([['Name',shell.identity(record.claimant_name,record.claimant_avatar_url)],['Email',record.claimant_email],['Student ID',record.claimant_student_id]]))),
+      record.item ? group('Item', meta([['Found at',U.locationText(record.item)]]).addClass('detail-meta-single'), evidence(record.item.photos,'Public photos',U.thumbUrl,'No public photo provided.')) : null,
       group('Pickup', meta([['Pickup area',record.pickup_location || placeholder('Not assigned')],...(returned ? [['Returned',U.date(record.completed_at,true)],['Appointment',record.scheduled_at ? U.date(record.scheduled_at,true) : 'Collected without a scheduled appointment']] : [['Schedule',record.scheduled_at ? U.date(record.scheduled_at,true) + (U.pickupPastDue(record) ? ' · time passed' : '') : placeholder('Not scheduled yet. Agree a time with the claimant.')]])]), notes ? field('Pickup note', notes, 'bm-outcome') : null));
     // Display only: a passed appointment is flagged, but its state changes only through the operations below.
     if (U.pickupPastDue(record)) box.append($('<p>').addClass('past-due-note').text('The scheduled time has passed. If the owner collected the item, confirm the return; otherwise reschedule with them.'));
@@ -203,7 +336,7 @@ $(async function () {
     const section = (key, title, text, control) => $('<section>').addClass('bm-action-section bm-action-section--' + key).attr('aria-labelledby', 'bm-section-' + key)
       .append($('<h3>').attr('id', 'bm-section-' + key).text(title), text ? $('<p>').text(text) : null, control);
     const more = [];
-    if (ops.includes('cancel_schedule')) more.push(section('appointment', 'Appointment', 'Cancelling keeps ownership approved. You can schedule the same pickup again.', actionButton('cancel_schedule', snapshot, 'text-button')));
+    if (ops.includes('cancel_schedule')) more.push(section('appointment', 'Pickup schedule', 'Cancelling keeps ownership approved. You can schedule the same pickup again.', actionButton('cancel_schedule', snapshot, 'text-button')));
     ops.filter(action => !main.includes(action) && !['cancel_schedule','release'].includes(action)).forEach(action => more.push(section(action, labels[action], '', actionButton(action, snapshot, 'text-button'))));
     if (ops.includes('release')) more.push(section('release', 'If the owner never collects', 'Releasing closes this claim as rejected and makes the report, and any linked Lost report, available again. You will be asked for a reason and a confirmation.', actionButton('release', snapshot, 'btn btn-danger-outline')));
     if (main.length) box.append(actions);
@@ -227,6 +360,11 @@ $(async function () {
     try {
       const data = type === 'claims' ? (await get('staff.php',{resource:'claims',id})).claim : type === 'reports' ? (await get('staff.php',{resource:'reports',id})).report : (await get('handovers.php',{id})).handovers[0];
       if (sequence !== detailRequest || tab !== type || selected !== id) return;
+      if (type === 'handover' && data?.item_id) {
+        const itemData = await get('items.php',{id:data.item_id}).catch(() => null);
+        if (sequence !== detailRequest || tab !== type || selected !== id) return;
+        data.item = itemData?.item || null;
+      }
       current = data; $('#bm-detail-content').empty().append(type === 'claims' ? claimDetail(data) : type === 'reports' ? reportDetail(data) : handoverDetail(data));
       if(focus)document.querySelector('#bm-detail').scrollTop=0;
       $('.bm-queue-card').each(function () { const active = $(this).attr('data-record-id') === selected; $(this).toggleClass('selected',active).attr('aria-pressed',String(active)); });
@@ -243,30 +381,49 @@ $(async function () {
     setView('queue'); $('#bm-selection-note').prop('hidden',true); $('#bm-detail-content').empty().append(emptyDetail());
     $('.bm-queue-card').prop('disabled',true); $('#bm-loading').prop('hidden',false); syncUrl();
   }
-  async function loadQueue(next = page, keepFeedback = false) {
+  async function loadQueue(next = page, keepFeedback = false, options = null) {
     page = next; const sequence = ++request;
+    const queueList = $('#bm-queue-list');
+    if (queueList.children().length) queueList.attr('aria-busy', 'true');
     $('#bm-loading').prop('hidden',false); $('#bm-retry').prop('hidden',true); if (!keepFeedback) $('#bm-feedback').prop('hidden',true);
     try {
       const query = {q:$('#bm-search').val().trim(),status:$('#bm-state').val(),page,limit:24};
+      if (tab === 'reports' && reportType) query.type = reportType;
       // Photo search (round 5): ranked matches replace the queue page while the photo pill is active.
       const data = tab === 'reports' && photoData ? photoData : tab === 'handover' ? await get('handovers.php',query) : await get('staff.php',{...query,resource:tab});
       if (sequence !== request) return;
       // A remembered page past the end (records were decided meanwhile) falls back to the last page.
-      if (data.total && page > data.pages) return loadQueue(data.pages, keepFeedback);
+      if (data.total && page > data.pages) return loadQueue(data.pages, keepFeedback, options);
+      const countHint = {
+        claimsCounts: tab === 'claims' && data.counts ? data.counts : null,
+        handoverActive: tab === 'handover' && query.status === 'active' && !query.q && data.pages === 1 ? data : null,
+      };
+      if (!countsLoaded || options?.refreshCounts) await refreshTabCounts(countHint);
+      else {
+        if (countHint.claimsCounts) applyTabCount('#bm-count-claims', Number(countHint.claimsCounts.PENDING || 0) + Number(countHint.claimsCounts.NEED_MORE_INFO || 0), 'claim');
+        if (countHint.handoverActive && handoversAvailable) applyTabCount('#bm-count-handover', countHint.handoverActive.total, 'pickup', (countHint.handoverActive.handovers || []).filter(U.pickupPastDue).length);
+      }
       const records = tab === 'claims' ? data.claims : tab === 'reports' ? data.reports : data.handovers;
-      if (!pinned && !records.some(record => String(record[idKey()]) === selected)) selected = records.length ? String(records[0][idKey()]) : null;
-      const outside = Boolean(selected) && !records.some(record => String(record[idKey()]) === selected);
+      if (options?.approved) {
+        selected = null; pinned = false;
+      } else if (!pinned && !records.some(record => String(record[idKey()]) === selected)) {
+        const pick = options?.skipId ? (records.find(record => String(record[idKey()]) !== options.skipId) || records[0]) : records[0];
+        selected = pick ? String(pick[idKey()]) : null;
+      }
+      const outside = !options?.approved && Boolean(selected) && !records.some(record => String(record[idKey()]) === selected);
       $('#bm-selection-note').text(mobile() ? 'This linked or saved record is not in the current list. Back to queue returns to that list.' : 'This linked or saved record is not in the current list. Choose a card to return to it.').prop('hidden',!outside);
-      const box = $('#bm-queue-list').empty(); $('#queue-count').text(tab === 'reports' && photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
+      const box = $('#bm-queue-list').removeAttr('aria-busy').empty(); $('#queue-count').text(tab === 'reports' && photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
       records.forEach(record => {
         const id = String(record[idKey()]), code = tab === 'claims' ? record.claim_status : tab === 'reports' ? record.status_code : record.handover_status;
         const label = tab === 'claims' ? U.claimNames[code] : tab === 'reports' ? U.statusNames[code] : U.pickupNames[code];
         const detail = tab === 'claims' ? record.claimant_name + ' · ' + U.plural(record.proof_count, 'supporting image') : tab === 'reports' ? (record.item_type === 'LOST' ? 'Lost · ' : 'Found · ') + U.locationText(record) : record.claimant_name + ' · ' + (code === 'COMPLETED' ? 'Returned' : record.scheduled_at ? U.date(record.scheduled_at,true) : 'Not scheduled yet');
         const summary=$('<p>').text(detail);
         if(tab!=='reports'){const extra=tab==='claims'?U.plural(record.proof_count,'supporting image'):code==='COMPLETED'?'Returned':record.scheduled_at?U.date(record.scheduled_at,true):'Not scheduled yet';summary.empty().addClass('bm-queue-person').append(shell.identity(record.claimant_name,record.claimant_avatar_url),$('<span>').text(extra));}
-        const parts = [U.stateChip(code,label),tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
+        // One chip per card: a claim resubmitted after a more-info request (server flag) shows that as its chip.
+        const head = U.stateChip(code, tab === 'claims' && record.resubmitted === true ? 'Resubmitted' : label);
+        const parts = [head,tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
         // Photo matches: the matched photo as a thumbnail and the similarity label beside the status chip.
-        const content = record.match_label ? [$('<img>').addClass('bm-photo-thumb').attr({src:U.thumbUrl(record.photos[0]),alt:'',loading:'lazy',width:64,height:64}),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
+        const content = record.match_label ? [U.fadeImage($('<img>').addClass('bm-photo-thumb').attr({alt:'',loading:'lazy',decoding:'async',width:64,height:64})).attr('src',U.thumbUrl(record.photos[0],160)),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
         box.append($('<button>').addClass('bm-queue-card').toggleClass('selected',id === selected).toggleClass('has-photo',Boolean(record.match_label)).attr({type:'button','data-record-id':id,'aria-pressed':String(id === selected)}).append(...content).on('click',async function () {
           if (saving) return; selected = id; pinned = false; $('#bm-selection-note').prop('hidden',true);
           // On phones the detail is its own step, so the system Back button returns to the list.
@@ -278,7 +435,16 @@ $(async function () {
       const pager = $('#bm-pager').empty();
       if (data.pages > 1) pager.append($('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',page <= 1).text('Previous').on('click',() => { resetSelection(); loadQueue(page - 1); }),$('<span>').text(page + ' / ' + data.pages),$('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',page >= data.pages).text('Next').on('click',() => { resetSelection(); loadQueue(page + 1); }));
       // Remove the queue loading row before focus calculates its final scroll position.
-      syncUrl(); $('#bm-loading').prop('hidden',true); await loadDetail(initialFocus); initialFocus = false;
+      syncUrl(); $('#bm-loading').prop('hidden',true);
+      if (options?.approved) {
+        current = null;
+        $('#bm-detail-content').empty().append(approvedSuccessDetail(options.approved, records[0] || null));
+        setView('detail');
+        if (!mobile()) placeDetail(true);
+      } else {
+        await loadDetail(initialFocus);
+      }
+      initialFocus = false;
       if (sequence !== request) return;
       $('#bm-loading').prop('hidden',true); document.body.dataset.ready = 'true';
     } catch (e) { if (sequence === request) error(e); }
@@ -304,7 +470,7 @@ $(async function () {
     $('[data-bm-error]').text('');
     $('#operation-confirm').prop('checked',false);
     $('#operation-submit').removeClass('btn-primary btn-danger btn-warning-outline').addClass(['rejected','release'].includes(action) ? 'btn-danger' : action === 'cancel_schedule' ? 'btn-warning-outline' : 'btn-primary').text(labels[action]);
-    $('#operation-dismiss').text(action === 'cancel_schedule' ? 'Keep appointment' : 'Cancel');
+    $('#operation-dismiss').text(action === 'cancel_schedule' ? 'Keep pickup schedule' : 'Cancel');
     $('#operation-fields').prop('disabled',false);
     $('#operation-note').val(draft?.note ?? (action === 'approved' ? 'Ownership verified. Building Management will set a pickup time and notify you.' : '')).attr('maxlength',snapshot.kind === 'handover' ? 250 : 500);
     $('#operation-note-label').text(snapshot.kind === 'handover' ? (noteRequired ? 'Reason (8–250 characters) *' : 'Pickup note · optional (max 250 characters)') : 'Review note (8–500 characters) *');
@@ -317,8 +483,12 @@ $(async function () {
       if (draft?.status) select.val(draft.status);
     }
     if (['schedule','reschedule'].includes(action)) {
-      $('#operation-location').val(draft?.location ?? record.pickup_location_id ?? '');
+      const defaultLocation = action === 'schedule' && !record.scheduled_at ? (deskLocationId() || record.pickup_location_id || '') : (record.pickup_location_id || deskLocationId() || '');
+      $('#operation-location').val(draft?.location ?? defaultLocation);
       $('#operation-date').attr('min', localInput(new Date())).val(draft?.date ?? (record.scheduled_at ? localInput(record.scheduled_at) : nextWorkingSlot()));
+      updateDatePreview();
+    } else {
+      $('#operation-date-preview').text('').prop('hidden', true);
     }
     const early = action === 'complete' && record.scheduled_at && new Date(record.scheduled_at) > new Date();
     let intro = {need_more_info:'The claimant receives your note and can update this same claim. It stays open until they reply and you decide.', status:'The reporter is notified of the new status. While a report is Under review, its reporter cannot edit it.', schedule:'The claimant is notified and sees the pickup time and place in My Activity.', reschedule:'The claimant is notified of the new time and place, with your reason.'}[action] || 'Check the selected record and your note before saving.';
@@ -329,7 +499,7 @@ $(async function () {
     } else if (action === 'release') {
       intro = 'Use this when the owner never collects the item or ownership must be withdrawn. The claim is closed as rejected, and the report and any linked Lost report become available again.';
     } else if (action === 'cancel_schedule') {
-      intro = 'The appointment will be cancelled. Ownership stays approved and the pickup can be scheduled again.';
+      intro = 'The pickup schedule will be cancelled. Ownership stays approved and the pickup can be scheduled again.';
     } else if (action === 'rejected') {
       intro = 'A rejection is final: the claimant cannot claim this item again.';
     }
@@ -361,6 +531,7 @@ $(async function () {
     if (history.state?.bmDetail && id) { selected = id; setView('detail'); loadDetail(true); } else showQueue();
   });
   $('#operation-status').on('change', updateStatusConfirm);
+  $('#operation-date').on('input change', updateDatePreview);
   $('#operation-confirm').on('change',function () { $('#operation-submit').prop('disabled',saving || !this.checked); });
   $('[data-close-operation]').on('click',() => { if (!saving) { rememberDraft(); document.querySelector('#operation-dialog').close(); } });
   $('#operation-dialog').on('cancel',event => { if (saving) event.preventDefault(); else rememberDraft(); });
@@ -437,15 +608,29 @@ $(async function () {
     saving = true;
     $('#operation-fields').prop('disabled',true);
     $('#operation-submit,[data-close-operation],[data-logout]').prop('disabled',true);
-    $('#operation-submit').text('Saving…');
+    $('#operation-submit').attr('aria-busy','true').text('Saving…');
     try {
       const result = await app.request(endpoint,values);
-      drafts.delete(draftKey(operation));
+      const doneOp = operation;
+      drafts.delete(draftKey(doneOp));
       document.querySelector('#operation-dialog').close();
-      next = action === 'approved' && result.handover_id && handoversAvailable ? $('<button>').addClass('text-button').attr('type','button').prop('disabled',true).text('Schedule pickup now').on('click',() => openRecord('handover', result.handover_id)) : null;
-      // A released pickup no longer exists, so show the closed claim instead.
-      if (action === 'release') await openRecord('claims', operation.record.claim_id, true);
-      else { pinned = true; await loadQueue(page,true); }
+      const archivedStatus = action === 'status' && terminalStatuses.includes(values.status) && $('#bm-state').val() !== 'all';
+      if (action === 'approved') {
+        pinned = false; selected = null;
+        await loadQueue(page, true, {refreshCounts:true, approved:{claim:doneOp.record, claimId:String(doneOp.id), handoverId:result.handover_id ? String(result.handover_id) : null}});
+      } else if (['rejected','complete','release'].includes(action) || archivedStatus) {
+        // Keep Release pickup on Pickups and advance to the next active card with a link to view the archived record.
+        const viewTarget = action === 'release' ? ['claims', doneOp.record.claim_id, 'View closed claim']
+          : action === 'rejected' ? ['claims', doneOp.id, 'View rejected claim']
+          : action === 'complete' ? ['handover', doneOp.id, 'View returned record']
+          : ['reports', doneOp.id, 'View archived report'];
+        next = $('<button>').addClass('text-button').attr('type','button').prop('disabled',true).text(viewTarget[2]).on('click',() => openRecord(viewTarget[0], viewTarget[1]));
+        pinned = false; selected = null;
+        if (mobile()) setView('queue');
+        await loadQueue(page, true, {refreshCounts:true, skipId:String(doneOp.id)});
+      } else {
+        pinned = true; await loadQueue(page,true,{refreshCounts:true});
+      }
       feedback(done[action],true,next);
       await shell.refreshUnread();
     } catch (e) {
@@ -466,15 +651,18 @@ $(async function () {
       saving = false;
       if (next) next.prop('disabled',false);
       $('#operation-fields').prop('disabled',false);
-      $('#operation-submit').prop('disabled',needsConfirm(action) && !$('#operation-confirm').prop('checked')).text(labels[action]);
+      $('#operation-submit').removeAttr('aria-busy').prop('disabled',needsConfirm(action) && !$('#operation-confirm').prop('checked')).text(labels[action]);
       $('[data-close-operation],[data-logout]').prop('disabled',false);
     }
   });
+  const refsJob = (handoversAvailable || reportsAvailable) ? U.getReferences().catch(() => null) : null;
   try {
     const state = await shell.ready; if (!state.authenticated) return;
     if (handoversAvailable || reportsAvailable) {
-      refs = await app.request('references.php'); U.fillSelect('#operation-location',refs.locations,'Select pickup campus area');
+      refs = (await refsJob) || await U.getReferences(); U.fillSelect('#operation-location',refs.locations,'Select pickup campus area');
     }
+    const savedType = (params.get('type') || '').toUpperCase();
+    if (tab === 'reports' && ['FOUND','LOST'].includes(savedType)) reportType = savedType;
     setView(selected ? 'detail' : 'queue'); switchState();
     const savedStatus = params.get('status'), savedPage = Number(params.get('page'));
     if (savedStatus && $('#bm-state option').toArray().some(option => option.value === savedStatus)) $('#bm-state').val(savedStatus);
@@ -484,20 +672,24 @@ $(async function () {
     // filter re-runs the search. Typed words are set aside and come back with × Clear. Desktop opens the best match.
     const wordsPlaceholder = $('#bm-search').attr('placeholder');
     const photoNotice = $('<p>').addClass('photo-search-notice').attr('role','status').prop('hidden',true).insertAfter('.bm-filters');
-    const notice = text => photoNotice.text(text || '').prop('hidden',!text);
+    const photoFallback = $('<p>').addClass('bm-photo-fallback').attr('role','status').text('Showing all reports').prop('hidden',true).insertBefore('#bm-queue-list');
+    // lead: words the photo row already shows on wider screens (its label is screen-reader-only on phones), so the
+    // notice repeats them on phones only (polish.css .photo-notice-lead).
+    const notice = (text, lead) => photoNotice.empty().append(lead ? $('<span>').addClass('photo-notice-lead').text(lead + ' ') : null, text || '').prop('hidden',!text);
     let photoMode = false, savedWords = '';
-    function endPhoto(restore) { photoData = null; notice(''); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } }
+    function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } syncReportType(); }
     if (state.visual_staff_enabled === true && reportsAvailable) photo = new PhotoSearch({field:$('#bm-search').closest('.search-field'),container:'.bm-filters',endpoint:'staff-visual-search.php',
       toggle:{label:'Reports to compare',options:[['LOST','Lost reports'],['','All reports']],value:'LOST'},
       fields:() => ({type:photo.toggleValue,status:$('#bm-state').val()}),
-      onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); resetSelection(); },
-      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; if (!photoData) notice(r.state === 'no_match' ? 'No close photo matches. Try cropping closer to the item or adding another angle.' : 'Photo search is not ready yet: report photos are still being prepared.'); pinned = false; selected = null; loadQueue(1); },
-      onError:e => { photoData = null; notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
+      onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); photoFallback.prop('hidden',true); syncReportType(); resetSelection(); },
+      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; photoFallback.prop('hidden',r.state !== 'no_match'); if (!photoData) { if (r.state === 'no_match') notice('Try cropping closer to the item or adding another angle.', 'No close photo matches.'); else notice('Photo search is not ready yet: report photos are still being prepared.'); } pinned = false; selected = null; loadQueue(1); },
+      onError:e => { photoData = null; photoFallback.prop('hidden',true); notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
       onClear:restore => { endPhoto(restore); resetSelection(); loadQueue(1); }});
     photo?.setAvailable(tab === 'reports');
     $('#bm-search').on('input',() => { if (saving) return; clearTimeout(timer); if (photo?.active()) { photo.clear(false); return; } resetSelection(); timer = setTimeout(() => loadQueue(1),200); });
     $('#bm-state').on('change',() => { if (saving) return; clearTimeout(timer); if (photo?.active() && tab === 'reports') { photo.search(); return; } resetSelection(); loadQueue(1); });
-    $('[data-bm-tab]').on('click',async function () { if (saving) return; clearTimeout(timer); resetSelection(); tab = $(this).attr('data-bm-tab'); page = 1; endPhoto(false); photo?.setAvailable(tab === 'reports'); $('#bm-search').val(''); switchState(); syncUrl(); await loadQueue(1); });
+    $('[data-bm-report-type]').on('click',function () { if (saving) return; const nextType = $(this).attr('data-bm-report-type') || ''; if (nextType === reportType) return; clearTimeout(timer); reportType = nextType; syncReportType(); resetSelection(); loadQueue(1); });
+    $('[data-bm-tab]').on('click',async function () { if (saving) return; clearTimeout(timer); resetSelection(); tab = $(this).attr('data-bm-tab'); reportType = ''; page = 1; endPhoto(false); photo?.setAvailable(tab === 'reports'); $('#bm-search').val(''); switchState(); syncUrl(); await loadQueue(1); });
     $('#bm-retry').on('click',() => loadQueue(page)); U.trackReturn('admin', 'Back to Review Queue'); await loadQueue();
     U.restoreReturn('admin');
     // A decision note typed before the session ended comes back in its dialog.

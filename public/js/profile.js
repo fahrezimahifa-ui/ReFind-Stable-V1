@@ -27,8 +27,25 @@
     else if(event.key==='Tab')closeMenu(false);
   });
   document.addEventListener('click',event=>{if(!menu.hidden&&!menu.contains(event.target)&&!trigger.contains(event.target))closeMenu(false);});
-  // Upload and Remove keep their pinned handlers (avatar-editor.js); every item closes the menu first.
-  menu.addEventListener('click',event=>{if(event.target.closest('[role="menuitem"]'))closeMenu(false);},true);
+  // Upload and Remove keep their pinned handlers (avatar-editor.js); UX-33 intercepts Remove to confirm first.
+  const removeDialog=$id('avatar-remove-dialog'),removeCancel=$id('avatar-remove-cancel'),removeConfirm=$id('avatar-remove-confirm');
+  let allowRemove=false;
+  menu.addEventListener('click',event=>{
+    const removeBtn=event.target.closest('#avatar-remove');
+    if(removeBtn&&removeDialog&&!allowRemove){
+      event.preventDefault();event.stopPropagation();
+      closeMenu(false);removeDialog.showModal();return;
+    }
+    if(event.target.closest('[role="menuitem"]'))closeMenu(false);
+  },true);
+  removeCancel?.addEventListener('click',()=>removeDialog.close());
+  removeDialog?.addEventListener('click',event=>{if(event.target===removeDialog)removeDialog.close();});
+  removeDialog?.addEventListener('close',()=>{if(!allowRemove)trigger.focus();});
+  removeConfirm?.addEventListener('click',()=>{
+    allowRemove=true;
+    try{removeDialog.close();$id('avatar-remove')?.click();}
+    finally{allowRemove=false;}
+  });
 
   $id('avatar-view').addEventListener('click',()=>{const img=photo();if(!img||!viewDialog)return;viewImage.src=img.currentSrc||img.src;viewDialog.showModal();});
   $id('avatar-view-close')?.addEventListener('click',()=>viewDialog.close());
@@ -52,11 +69,33 @@
 
   // Inline name editor: the pencil opens the pinned profile form; Enter submits it, Escape or X cancels.
   const view=$id('profile-name-view'),form=$id('profile-form'),input=$id('display-name'),feedback=$id('profile-feedback');
-  function editName(){view.hidden=true;form.hidden=false;feedback.hidden=true;input.focus();input.select();}
+  let savedName=input.value;
+  function editName(){savedName=input.value;view.hidden=true;form.hidden=false;feedback.hidden=true;input.focus();input.select();}
   function closeEditor(focusPencil){form.hidden=true;view.hidden=false;if(focusPencil)$id('name-edit').focus();}
   $id('name-edit').addEventListener('click',editName);
   $id('profile-reset').addEventListener('click',()=>setTimeout(()=>closeEditor(true),0));
   input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();$id('profile-reset').click();}});
   // account-ui.js reports a saved name as a success message; then the editor folds away and shows the new name.
-  new MutationObserver(()=>{if(!feedback.hidden&&feedback.classList.contains('success'))closeEditor(false);}).observe(feedback,{attributes:true,attributeFilter:['hidden','class']});
+  new MutationObserver(()=>{if(!feedback.hidden&&feedback.classList.contains('success')){savedName=input.value;closeEditor(false);}}).observe(feedback,{attributes:true,attributeFilter:['hidden','class']});
+  // UX-10: warn before leaving while inline display-name edit has unsaved changes.
+  window.addEventListener('beforeunload',event=>{if(!form.hidden&&input.value!==savedName){event.preventDefault();event.returnValue='';}});
+
+  // UX-05: replace developer jargon ("without control characters") from pinned account-ui.js with plain-English wording.
+  const nameError=$id('name-error');
+  if(nameError){
+    new MutationObserver(()=>{
+      if(nameError.hidden||!/without control characters/i.test(nameError.textContent||''))return;
+      const val=input.value.trim();
+      const next=!val?'Enter your display name.':/[\u0000-\u001f\u007f]/u.test(val)?'Remove special formatting characters from your name.':'Use at most 120 characters for your display name.';
+      if(nameError.textContent!==next)nameError.textContent=next;
+    }).observe(nameError,{attributes:true,attributeFilter:['hidden'],childList:true,characterData:true,subtree:true});
+  }
+
+  // Motion batch 3: reflect pinned account-ui.js saving state with aria-busy for the CSS spinner.
+  const saveBtn=$id('profile-save'),profileFields=$id('profile-fields');
+  if(saveBtn&&profileFields){
+    const syncSaveBusy=()=>{const busy=profileFields.disabled&&saveBtn.textContent.trim()==='Saving…';if(busy)saveBtn.setAttribute('aria-busy','true');else saveBtn.removeAttribute('aria-busy');};
+    new MutationObserver(syncSaveBusy).observe(saveBtn,{childList:true,characterData:true,subtree:true});
+    new MutationObserver(syncSaveBusy).observe(profileFields,{attributes:true,attributeFilter:['disabled']});
+  }
 })();

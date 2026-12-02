@@ -267,11 +267,15 @@ final class ItemReadRepository
         }
         if (isset($filters['status']) && $filters['status'] !== '') {
             $status = strtoupper(Contract::text($filters, 'status', 40));
-            if (! $this->row('SELECT status_id FROM item_statuses WHERE status_code=?', [$status])) {
-                $this->fail('Invalid status filter.', 400);
+            if ($status === 'AVAILABLE') {
+                $where[] = "v.status_code IN ('OPEN','UNDER_REVIEW','POTENTIAL_MATCH','VERIFICATION')";
+            } else {
+                if (! $this->row('SELECT status_id FROM item_statuses WHERE status_code=?', [$status])) {
+                    $this->fail('Invalid status filter.', 400);
+                }
+                $where[] = 'v.status_code=?';
+                $values[] = $status;
             }
-            $where[] = 'v.status_code=?';
-            $values[] = $status;
         }
         if (isset($filters['date']) && $filters['date'] !== '') {
             $where[] = 'v.event_date=?';

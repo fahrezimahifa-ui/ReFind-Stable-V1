@@ -6,14 +6,27 @@
   --space-5:32px;
   --card-media-height:176px;
   --card-surface:rgb(255 255 255 / .9);
+  --surface-panel:rgb(255 255 255 / .92);
+  --surface-header:rgb(248 250 255 / .96);
+  --surface-popup:rgb(248 250 255 / .97);
   --skeleton-base:#e8edf6; --skeleton-shine:#f5f7fc;
+  --motion-ease:cubic-bezier(.2,.7,.25,1);
+  --motion-fast:150ms; --motion-base:200ms; --motion-slow:250ms;
+  --vt-out:120ms; --vt-in:180ms;
 }
-:root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
-@media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel)}}
+@media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms;--vt-out:96ms;--vt-in:144ms}}
+:root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--surface-panel:rgb(19 31 53 / .92);--surface-header:rgb(19 31 53 / .96);--surface-popup:rgb(19 31 53 / .97);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel)}}
 
-/* Performance: repeated cards and rows use a near-opaque surface instead of one backdrop blur each.
-   Panels, the header and dialogs keep the glass treatment. */
+/* Performance: reserve vertical scrollbar gutter so centered header/content never shift between short and tall pages,
+   replace per-frame backdrop-filter blurs with lightweight translucent surfaces, and pause ambient layers during transitions. */
+html{scrollbar-gutter:stable}
 .discovery-card,.activity-card{background:var(--card-surface);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.empty-state,.auth-card,.landing-card,.next-card,.filter-panel,.notification-list,.account-card,.form-card:not(.private-card),.detail-card,.bm-queue,.bm-detail{background:var(--surface-panel);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.app-header{background:var(--surface-header);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.avatar-dialog,.photo-dialog,.confirm-dialog,.operation-dialog,.sticky-form-actions,.bm-detail-actions,.account-menu,.appearance-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.account-menu,.appearance-panel,.photo-dialog,.confirm-dialog,.operation-dialog{background:var(--surface-popup)}
+:root[data-motion="paused"] .ambient-layer,:root[data-vt-active] .ambient-layer,:root[data-theme-transition] .ambient-layer{animation-play-state:paused!important;will-change:auto!important}
 
 /* Buttons: a disabled primary action must not look available. Keep its colours and fade it instead: opacity
    changes instantly, so enabling a button never passes through a low-contrast colour transition. */
@@ -111,7 +124,13 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 /* Phones stack the decisions; a sticky stack would cover too much of the record. */
 @media(max-width:679px){.bm-detail-actions{position:static;box-shadow:none}}
 /* A bar holds at most two buttons. Further authorised operations sit beside them as text buttons. */
+.bm-detail-actions:empty{display:none}
 .bm-detail-actions .text-button{flex:0 0 auto;padding:8px 10px;border-radius:var(--radius-control)}
+.bm-decision-done{display:flex;flex-direction:column;gap:var(--space-3)}
+.bm-decision-done-copy{margin:0;color:var(--value);font-size:15px;line-height:1.5;max-width:none}
+.bm-decision-done-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bm-decision-done-actions .text-button{padding:8px 10px}
+@media(max-width:679px){.bm-decision-done-actions .btn{width:100%}}
 @media(min-width:1100px){
   /* The tabs fill the queue column exactly, so the search panel lines up with the detail panel below it. */
   .bm-main{--bm-queue-width:320px;display:grid;grid-template-columns:var(--bm-queue-width) minmax(0,1fr);column-gap:22px;align-items:center}
@@ -122,6 +141,14 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
   .bm-main>#bm-tabs{grid-column:1;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .bm-main>#bm-tabs .type-tab{min-width:0;padding-inline:8px}
   .bm-main>.bm-filters{grid-column:2;margin:0;padding:10px}
+  /* One toolbar panel (owner, 29 Nov 2026): the search panel spans both columns and the tabs sit inside its left edge,
+     still exactly the queue column wide, so the search keeps lining up with the detail panel and no empty space opens
+     beside the tabs when photo search adds its row (which runs the panel's full width). Phones keep their layout. */
+  .bm-main>#bm-tabs,.bm-main>.bm-filters{grid-row:2}
+  .bm-main>#bm-tabs{position:relative;z-index:1;align-self:start;margin:10px 0 0 10px}
+  .bm-main>#bm-tabs .type-tab{min-height:48px}
+  .bm-main>.bm-filters{grid-column:1/-1;padding-left:calc(var(--bm-queue-width) + 22px)}
+  .bm-main>.bm-filters>.photo-search-chip,.bm-main>.bm-filters>.photo-search-error{flex-basis:calc(100% + var(--bm-queue-width) + 12px);margin-left:calc(-1 * (var(--bm-queue-width) + 12px))}
   .bm-main>.bm-layout{margin-top:16px;grid-template-columns:var(--bm-queue-width) minmax(0,1fr)}
   /* Here the detail panel is the scroll container: its own padding is the bar's inset, so a stuck bar sits as far from
      the panel's bottom edge as from its sides, and scrolled-to controls stay clear of it. */
@@ -201,6 +228,14 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 .found-next .desk-card{margin-top:10px}
 .report-visibility{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--subtle);font-size:14px;color:var(--muted)}
 .report-visibility strong{color:var(--ink)}
+/* Claim form: compact 56x56 item thumbnail beside the target summary (UX-22). */
+.claim-target{display:flex;align-items:center;gap:14px}
+.claim-target-thumb{flex:none;width:56px;height:56px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--media);display:flex;align-items:center;justify-content:center}
+.claim-target-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.claim-target-thumb .no-photo:not([hidden]){padding:0;gap:0}
+.claim-target-thumb .no-photo span{display:none}
+.claim-target-info{min-width:0;flex:1}
+.claim-target-info h2{font-size:18px;line-height:1.3;margin:0 0 4px}
 /* Claim form: what happens next. */
 .claim-next{margin:0 0 var(--space-3)}
 .claim-next h2{font-size:16px;font-weight:700;margin:0 0 6px}
@@ -210,7 +245,7 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 @media(max-width:1099px){
   .gallery-main{aspect-ratio:16/10}
   .detail-card{display:flex;flex-direction:column}
-  #item-chips{order:1}#item-title{order:2}#item-description{order:3}#item-actions{order:4}#item-notice{order:5}.detail-card>.detail-meta{order:6}
+  #item-chips{order:1}#item-title{order:2}#item-description{order:3}#item-actions{order:4}#item-private-summary{order:5}#item-notice{order:6}.detail-card>.detail-meta{order:7}
   #item-actions{margin-top:4px}
 }
 
@@ -293,7 +328,7 @@ body::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
 .bm-field p{margin:2px 0 0;font-size:15px;line-height:1.5;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .bm-detail .bm-field:not(.bm-outcome){margin-top:16px}
 /* Bordered note boxes built as paragraphs span their container; the native 64ch paragraph measure is for plain text. */
-p.context-note,p.journey-note,p.report-visibility{max-width:none}
+p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-width:none}
 
 /* One entrance for the initial signed-in surfaces of a native document navigation. */
 @media (prefers-reduced-motion: no-preference) {
@@ -328,7 +363,7 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 
 /* ---- Stable round 3 (22 Nov 2026): labels lead their values. Owner request; supersedes batch 4's "values keep the
    emphasis". A label reads first (ink, 700); its value follows (regular, softer ink); a missing value reads as missing. */
-:root{--value:#33405a;--empty:#66738c}
+:root{--value:#33405a;--empty:#56637a}
 :root[data-theme="dark"]{--value:#d3dcef;--empty:#9fadc6}
 .detail-meta dt,.bm-detail .bm-field-label,.bm-detail .bm-block h3,.bm-detail .bm-evidence-section h3{color:var(--ink);font-size:15px;font-weight:700;line-height:1.4}
 .detail-meta dd,.bm-field p,.bm-block p{color:var(--value);font-size:15px;font-weight:400}
@@ -340,6 +375,7 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .desk-card p{color:var(--value)}
 .desk-card .desk-label{color:var(--ink);font-weight:700}
 .desk-card .desk-contact{font-weight:400}
+.desk-card a.desk-contact{user-select:auto}
 /* Inline labels at the start of a note ("Your pickup", "Your claim"). */
 .note-label{color:var(--ink);font-weight:700}/* Cards: one status chip (it still spans the header, batch 2); Lost/Found leads the time line instead. */
 .discovery-card .card-type{color:var(--ink);font-weight:700}
@@ -355,10 +391,16 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 @media(max-width:1099px){.gallery-main:disabled{height:auto;min-height:56px;aspect-ratio:auto;padding:0;justify-content:flex-start}.gallery-main:disabled .no-photo:not([hidden]){justify-content:flex-start}}
 /* The Lost/Found date line sits at the bottom of every card, so dates line up across a row. */
 .discovery-card .card-meta.card-when{margin-top:auto}
+/* My Activity report cards carry status/next-step lines and action rows below the date, so keep title, location and
+   date grouped cleanly instead of opening a blank gap above .card-when; bottom footers keep margin-top: auto (AX-09). */
+#activity-results .discovery-card .card-meta.card-when{margin-top:-2px}
 /* No layout jumps: photos fade in once loaded (the frame is already reserved); skeletons match real card height;
    later loads keep the current cards, dimmed, until the new ones replace them; the count line keeps its height. */
-@media(prefers-reduced-motion:no-preference){.card-media img,.gallery-main img{transition:opacity 150ms ease}}
-.card-media img.is-loading,.gallery-main img.is-loading{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .card-media img,.gallery-main img,.bm-evidence img,.bm-photo-thumb{transition:opacity var(--motion-fast) var(--motion-ease)}
+  .card-media img.is-loading,.gallery-main img.is-loading,.bm-evidence img.is-loading,.bm-photo-thumb.is-loading{opacity:0}
+}
+#enlarged-photo,#bm-evidence-image{height:auto}
 .skeleton-line.chip{width:100%;height:22px;border-radius:var(--radius-status)}
 .skeleton-line.w-90{margin:3px 0 4px}
 .skeleton-line.w-70,.skeleton-line.w-40{margin:4px 0}
@@ -406,6 +448,8 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
   .detail-meta{position:relative}
   .detail-meta::after{content:"";position:absolute;left:50%;top:4px;bottom:4px;width:1px;background:linear-gradient(transparent,var(--line) 20%,var(--line) 80%,transparent);pointer-events:none}
   .bm-claim-summary .detail-meta::after{display:block}
+  .detail-meta.detail-meta-single{grid-template-columns:minmax(0,1fr)}
+  .detail-meta.detail-meta-single::after{display:none}
 }
 @media(max-width:679px){.bm-claim-summary .detail-meta::after{display:none}}
 /* Item page: the same floating line separates the description from the details. */
@@ -413,6 +457,16 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .detail-card>.detail-meta::before{content:"";position:absolute;top:0;left:6%;right:6%;height:1px;background:linear-gradient(90deg,transparent,var(--line) 18%,var(--line) 82%,transparent);pointer-events:none}
 .detail-card>.detail-meta{position:relative}
 @media(min-width:680px){.detail-card>.detail-meta::after{top:calc(var(--space-3) + 4px)}}
+/* My Activity: a quiet count after each tab name (desktop only, so phone tabs stay one line) and an attention dot on
+   Claims (UX-24). */
+.activity-tabs .type-tab{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.tab-count{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500;color:var(--muted)}
+.tab-count:not(:empty){margin-left:3px}
+.tab-attention-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--warning)}
+.tab-attention-dot[hidden]{display:none}
+@media(forced-colors:active){.tab-attention-dot{background:Highlight}}
+.empty-state .btn+.btn{margin-left:10px}
+@media(max-width:767px){.activity-tabs .tab-count{display:none}}
 /* My Activity claim cards: the title opens the item; actions line up along the bottom of each row. */
 .activity-card .activity-title-link{color:var(--ink);text-decoration:none}
 .activity-card .activity-title-link:hover{color:var(--primary-hover);text-decoration:underline}
@@ -453,7 +507,12 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
     box-shadow:0 18px 44px rgb(15 25 50 / .2),var(--glass-shadow)}
   .app-nav>.nav-content[hidden]{display:none}
   .app-nav>.nav-content .nav-account{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+  /* Backdrop scrim (z-index 1020) sits above page content and below .app-header (1030) and #appearance-panel (1060). */
+  body:has(.app-nav>.nav-content:not([hidden]),#appearance-panel[open])>.shell-feedback-wrap::after{content:"";position:fixed;inset:0;z-index:1020;background:rgb(5 9 18 / .58);pointer-events:none}
+  :root[data-theme="dark"] .app-nav>.nav-content,:root[data-theme="dark"] #appearance-panel{border-color:rgb(155 179 255 / .28);background:var(--menu-surface);box-shadow:0 20px 48px rgb(0 0 0 / .55),var(--glass-shadow)}
 }
+@media(max-width:479px){#appearance-panel{left:16px!important;right:16px!important;width:auto!important;max-width:none}}
+@media(forced-colors:active){body:has(.app-nav>.nav-content:not([hidden]),#appearance-panel[open])>.shell-feedback-wrap::after{display:none}}
 @media(min-width:600px) and (max-width:999px){.app-nav>.nav-content{left:auto;width:min(360px,calc(100vw - 2 * var(--page-gutter)))}}
 /* ---- Stable round 4, batch B (owner note): cards float like 3D cards on mouse hover. They lift, tilt slightly toward
    the pointer (at most 6deg, from student-common.js variables) and catch a soft light. Transform only, so nothing else
@@ -469,6 +528,7 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
     transform:perspective(1400px) rotateX(calc(var(--rx,0deg) * .4)) rotateY(calc(var(--ry,0deg) * .15)) translateY(-4px) scale(.985)}
   .notification-card:hover+.notification-card{border-top-color:transparent}
   .discovery-card:has(:focus-visible),.activity-card:has(:focus-visible),.notification-card:has(:focus-visible){transform:translateY(-6px);box-shadow:var(--float-shadow),var(--glass-shadow)}
+  .is-tilting{transition:transform 65ms linear,box-shadow 180ms ease,border-color 120ms ease,background-color 120ms ease}
   .is-tilting::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),var(--float-light),transparent 62%)}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
@@ -490,7 +550,7 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .profile-photo-button{position:relative;display:block;width:160px;height:160px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
 .profile-photo-button:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 .profile-photo-button .profile-avatar.user-avatar{position:relative;display:flex;width:160px;height:160px;margin:0;overflow:hidden;border-radius:50%;font-size:52px}
-.profile-photo-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:50%;background:rgb(10 16 30 / .55);color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none}
+.profile-photo-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:50%;background:rgb(10 16 30 / .68);color:#fff;font-size:14px;font-weight:600;opacity:0;pointer-events:none}
 @media(hover:hover){.profile-photo-button:hover .profile-photo-overlay,.profile-photo-button[aria-expanded="true"] .profile-photo-overlay{opacity:1}}
 .profile-photo-button:focus-visible .profile-photo-overlay{opacity:1}
 @media(prefers-reduced-motion:no-preference){.profile-photo-overlay{transition:opacity 150ms ease}}
@@ -608,11 +668,22 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .claim-status-head>.item-chip{flex:0 0 auto}
 .claim-dates{margin:0;color:var(--muted);font-size:14px}
 .claim-panel .claim-steps{margin:var(--space-1) 0 0;padding:16px 0 4px;border:0;background:none;box-shadow:none}
+@media(min-width:520px){.journey-steps.claim-steps[data-steps="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.claim-rejected-note{margin:var(--space-1) 0 0;max-width:none}
+.claim-rejected-note p{margin:0}
+/* Recovery links run inside the sentence (inline targets), not as 44px-tall stacked rows. */
+.claim-rejected-note .text-link{display:inline;min-height:0;font-size:inherit;font-weight:600}
 .claim-status-panel .claim-status-line{margin:0;color:var(--ink);font-weight:600}
 .claim-answer,.claim-note{margin:0;color:var(--value);white-space:pre-line;overflow-wrap:anywhere}
 .claim-photo-count{margin:0;color:var(--muted);font-size:14px}
 .claim-panel .value-empty{margin:0}
 .claim-desk-intro{margin:var(--space-1) 0 0;color:var(--muted);font-size:14px}
+.claim-desk-jump{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.claim-desk-jump:hover{opacity:.85}
+.claim-desk-jump:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:3px}
+.claim-pickup-note{margin:var(--space-1) 0 0}
+.claim-pickup-note-label{margin:0 0 2px;color:var(--ink);font-size:14px;font-weight:700}
+#claim-desk{scroll-margin-top:calc(var(--app-header-height,70px) + 20px)}
 .claim-detail-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .claim-item-panel{padding:0;overflow:hidden}
 .claim-item-media{aspect-ratio:4 / 3;background:var(--subtle)}
@@ -632,12 +703,23 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .photo-search-camera:hover{background:var(--primary-soft)}
 .photo-search-camera .ui-icon{width:22px;height:22px}
 .photo-search-camera:focus-visible{outline-width:2px;outline-offset:1px}
+.photo-search-camera.is-capped{opacity:.55;color:var(--muted)}
+.photo-search-error{flex-basis:100%;max-width:none;margin:8px 0 0}
+.photo-search-error[hidden]{display:none}
+.bm-filters .photo-search-error{margin-top:0}
 .photo-search-chip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--glass-control)}
 .photo-search-chip[hidden]{display:none}
-.photo-search-thumbs{display:flex;gap:6px}
-.photo-search-thumb{position:relative;flex:none;width:44px;height:44px;overflow:hidden;border-radius:8px;background:var(--media)}
-.photo-search-thumb img{width:100%;height:100%;object-fit:cover}
-.photo-search-remove{position:absolute;top:0;right:0;width:24px;height:24px;padding:0;border:0;border-radius:0 0 0 8px;background:rgb(10 16 28 / .72);color:#fff;font-size:16px;line-height:24px}
+.photo-search-thumbs{display:flex;gap:10px}
+.photo-search-thumb{position:relative;flex:none;width:44px;height:44px;border-radius:8px;background:var(--media)}
+.photo-search-thumb img{display:block;width:100%;height:100%;border-radius:8px;object-fit:cover}
+.photo-search-remove{position:absolute;top:0;right:0;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:0 8px 0 8px;background:rgb(10 16 28 / .8);color:#fff;font-size:16px;line-height:1}
+.photo-search-remove::after{content:"";position:absolute;inset:-4px}
+@media(max-width:767px),(pointer:coarse){
+  .photo-search-thumbs{gap:16px;padding:4px 4px 0 0}
+  .photo-search-thumb{width:56px;height:56px}
+  .photo-search-remove{top:-6px;right:-6px;width:32px;height:32px;border:2px solid var(--menu-surface);border-radius:999px;background:rgb(10 16 28 / .88);font-size:18px}
+  .photo-search-remove::after{inset:-6px}
+}
 .photo-search-label{flex:1;min-width:12ch;color:var(--ink);font-size:14px;font-weight:600}
 .photo-search-actions{display:flex;gap:16px;margin-left:auto}
 .photo-search-actions .text-button{min-height:36px;padding:4px 0}
@@ -659,10 +741,11 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .photo-crop-box [data-handle]::after{content:"";position:absolute;inset:-10px}
 .photo-crop-foot{display:grid;gap:6px;padding:12px 16px 16px}
 .photo-crop-foot p{margin:0}
-.photo-crop-tip{color:#c4cde0;font-size:14px}
-.photo-crop-note{color:#97a3bb;font-size:13px}
-.photo-crop-error{color:#ffb4b4;font-size:14px}
+.photo-crop .photo-crop-tip{color:#e5ecf8;font-size:14px}
+.photo-crop .photo-crop-note{color:rgb(235 241 255 / .88);font-size:13px}
+.photo-crop .photo-crop-error{color:#ffb4b4;font-size:14px}
 .photo-crop-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:6px}
+.photo-search-report-hint{margin:6px 0 0;max-width:none}
 .photo-search-report-hint[hidden]{display:none}
 @media(forced-colors:active){.photo-crop-box,.photo-crop-box [data-handle]{forced-color-adjust:none;border-color:Highlight;outline-color:Highlight}}
 /* Round 5 owner notes (B2), phones: thumbnails on top, + Add / × Clear as two half-width buttons below them, the mode text
@@ -695,4 +778,326 @@ p.context-note,p.journey-note,p.report-visibility{max-width:none}
 .bm-photo-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .bm-photo-label{display:inline-flex;align-items:center;padding:5px 8px;border-radius:7px;background:var(--primary-soft);color:var(--navy);font-size:12px;font-weight:700}
 .bm-photo-label.is-very_similar{background:var(--info-bg);color:var(--info)}
+:root[data-theme="dark"] .bm-queue-card .item-chip,:root[data-theme="dark"] .bm-queue-card .bm-photo-label{border:1px solid transparent}
+:root[data-theme="dark"] .bm-queue-card.selected .item-chip,:root[data-theme="dark"] .bm-queue-card:hover .item-chip,:root[data-theme="dark"] .bm-queue-card.selected .bm-photo-label,:root[data-theme="dark"] .bm-queue-card:hover .bm-photo-label{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32)}
+.bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:13px;font-weight:500}
+.bm-photo-fallback::before,.bm-photo-fallback::after{content:"";flex:1;height:1px;background:var(--line)}
+.bm-photo-fallback[hidden]{display:none}
+/* BM no-match tip: the photo row's label says "No close matches" from 768px up, so the tip's lead is for phones. */
+@media(min-width:768px){.photo-notice-lead{display:none}}
+@media(min-width:1100px){.bm-main>.photo-search-notice{margin:12px 0 0}}
 @media(max-width:767px){.photo-search-toggle button{min-height:40px}}
+/* Walkthrough fixes batch 3 (UX-31): BM tab count badges (amber when pickups are overdue), Reports All/Found/Lost filter, and Resubmitted badge. */
+#bm-tabs .type-tab{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.bm-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border:1px solid var(--line);border-radius:999px;background:var(--primary-soft);color:var(--navy);font-size:12px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.bm-tab-badge[hidden]{display:none}
+#bm-tabs .type-tab.active .bm-tab-badge{background:var(--panel);border-color:var(--primary);color:var(--navy)}
+.bm-tab-badge.is-overdue,#bm-tabs .type-tab.active .bm-tab-badge.is-overdue{background:var(--warning-bg);border-color:var(--warning-line);color:var(--warning)}
+.bm-type-filter{display:inline-flex;flex:none;overflow:hidden;min-height:48px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--glass-control)}
+.bm-type-filter[hidden]{display:none}
+.bm-type-btn{min-height:46px;padding:0 12px;border:0;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.bm-type-btn+.bm-type-btn{border-left:1px solid var(--line)}
+.bm-type-btn:hover,.bm-type-btn.active{background:var(--primary-soft);color:var(--navy)}
+.bm-type-btn.active{font-weight:700}
+.bm-type-btn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media(max-width:767px){
+  .bm-type-filter{display:grid;flex:1 1 100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bm-type-btn{min-width:0;padding:0 8px}
+}
+/* Walkthrough fixes batch 3 (UX-32): live 24-hour WIB preview beneath BM pickup date/time input. */
+.bm-date-preview{display:block;margin-top:6px;color:var(--value);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.bm-date-preview[hidden]{display:none}
+/* Walkthrough fixes batch 4 (UX-04): quiet status banner inside Login card for ?return= and sign-out confirmation. */
+.login-status{margin:14px 0 0;padding:10px 14px;border:1px solid var(--info-line);border-radius:var(--radius-status);background:var(--info-bg);color:var(--info);font-size:14px;line-height:1.45;max-width:none}
+.login-status[hidden]{display:none}
+/* Walkthrough fixes batch 4 (UX-10): quiet inline Draft restored banner on Report and Claim forms. */
+p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 var(--space-3);padding:8px 14px;color:var(--info);font-size:14px;font-weight:600;max-width:none}
+.draft-restored .draft-sep{opacity:.65}
+.draft-restored .text-button{min-height:36px;padding:4px 6px;border-radius:var(--radius-control);color:var(--info);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.draft-restored .text-button:hover{color:var(--ink)}
+/* Walkthrough fixes batch 4 (UX-13): distinct warning callout when switching Lost -> Found strips attached private photos. */
+#report-type-note.report-type-callout{margin:0 0 var(--space-3);padding:12px 14px;border:1px solid var(--warning-line);border-left:3px solid var(--warning);border-radius:var(--radius-status);background:var(--warning-bg);color:var(--ink);font-size:14px;line-height:1.45;max-width:none}
+/* Walkthrough fixes batch 4 (UX-14): per-photo saved private photo list in Report edit mode. */
+.saved-proof-list{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:8px}
+.saved-proof-list[hidden]{display:none}
+.saved-proof-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--subtle);font-size:14px}
+.saved-proof-item.is-removed{opacity:.7;border-style:dashed}
+.saved-proof-label{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.saved-proof-item.is-removed .saved-proof-label{color:var(--muted);text-decoration:line-through}
+.saved-proof-item .text-button{flex:none;min-height:36px;padding:4px 8px}
+/* Walkthrough fixes batch 4 (AX-04): top-of-form validation error summary spacing on Report and Claim forms. */
+.form-main form>#form-feedback{margin:0 0 var(--space-3);max-width:none}
+/* Walkthrough fixes batch 4 (UX-33): lightweight avatar removal confirmation dialog on profile.blade.php (which omits student.css). */
+.avatar-remove-dialog{width:460px;max-width:calc(100vw - 32px);max-height:calc(var(--usable-height,100dvh) - 32px);padding:22px;border:1px solid var(--glass-edge);border-radius:var(--radius-panel);background:var(--glass-popup);box-shadow:var(--glass-shadow);color:var(--ink)}
+.avatar-remove-dialog::backdrop{background:var(--scrim)}
+.avatar-remove-dialog h2{font-size:22px;margin:0 0 8px}
+.avatar-remove-dialog p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.avatar-remove-dialog .btn-danger{--bs-btn-bg:var(--danger-solid);--bs-btn-border-color:var(--danger-solid);--bs-btn-hover-bg:var(--danger-hover);--bs-btn-hover-border-color:var(--danger-hover);--bs-btn-active-bg:var(--danger-pressed);--bs-btn-active-border-color:var(--danger-pressed)}
+/* Walkthrough fixes batch 5 (UX-06): calm non-clickable status readout beside the primary "Follow my reports and claims" link on signed-in Home. */
+#member-home .home-follow-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:44px;margin-top:var(--space-2)}
+#member-home .home-follow-row .home-follow{display:inline-flex;align-items:center;gap:6px;margin-top:0;min-height:44px;padding:4px 0;font-weight:600;color:var(--link);text-decoration:none}
+#member-home .home-follow-row .home-follow:hover{color:var(--primary-hover);text-decoration:underline;text-underline-offset:3px}
+#member-home .home-follow-row .home-follow .home-follow-arrow{width:15px;height:15px;flex:none;transition:transform 140ms ease}
+#member-home .home-follow-row .home-follow:hover .home-follow-arrow{transform:translateX(2px)}
+.home-urgent-cue{display:inline-flex;align-items:center;gap:7px;max-width:100%;font-size:13px;font-weight:500;line-height:1.4;color:var(--muted);cursor:default}
+.home-urgent-cue[hidden]{display:none}
+.home-urgent-cue::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--possible)}
+.home-urgent-cue.is-urgent{color:var(--warning);font-weight:600}
+.home-urgent-cue.is-urgent::before{background:var(--warning)}
+@media(min-width:520px){.home-urgent-cue{border-left:1px solid var(--line);padding-left:14px}}
+@media(prefers-reduced-motion:reduce){#member-home .home-follow-row .home-follow .home-follow-arrow{transition:none}#member-home .home-follow-row .home-follow:hover .home-follow-arrow{transform:none}}
+/* Walkthrough fixes batch 5 (UX-07): hide empty desktop Clear filters without shifting .results-line height. */
+#clear-filters[hidden]{display:none}
+@media(min-width:768px){.results-line{min-height:44px}}
+.advanced-filters .filter-clear:disabled{opacity:.55;cursor:default}
+/* Walkthrough fixes batch 5 (UX-09): balanced button rows inside empty and zero-result cards. */
+.empty-state-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-top:14px}
+.empty-state-actions .btn,.empty-state-actions .btn+.btn{margin:0}
+@media(max-width:479px){.empty-state-actions .btn{width:100%}}
+/* Walkthrough fixes batch 5 (UX-15): inline Follow my claim / Answer question CTA inside #item-notice. */
+#item-notice p:last-child{margin-bottom:0}
+#item-notice .item-notice-detail{color:var(--ink);font-weight:500}
+.item-notice-action{margin-top:10px}
+.item-notice-action .btn{width:auto}
+@media(max-width:679px){.item-notice-action .btn{width:100%}}
+/* Walkthrough fixes batch 5 (UX-18): distinguish already-rejected Related reports cards cleanly. */
+.discovery-card.is-claim-rejected{opacity:.78}
+.discovery-card.is-claim-rejected:hover,.discovery-card.is-claim-rejected:focus-within{opacity:1}
+/* Walkthrough fixes batch 5 (UX-19): reporter-only private proof confirmation strip on item.html. */
+.item-private-summary{display:flex;align-items:flex-start;gap:9px;margin:0 0 var(--space-2);padding:10px 14px;border:1px solid var(--private-line);border-radius:var(--radius-status);background:var(--glass-private);color:var(--private-text);font-size:13.5px;line-height:1.45}
+.item-private-summary[hidden]{display:none}
+.item-private-summary svg{flex:none;margin-top:2px;color:var(--private-text)}
+/* Walkthrough fixes batch 6 (UX-30): quiet stacked reporter email and student ID under identity in BM records. */
+/* BM reporter contact (UX-30): the name opens a small popover card with email and Student ID. */
+.bm-person{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.bm-person-trigger{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;margin:-4px -8px;padding:4px 8px;border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bm-person-trigger:hover{background:var(--subtle)}
+.bm-person-trigger:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.bm-person-trigger>.ui-icon{flex:none;width:14px;height:14px;color:var(--muted)}
+.bm-person:has(.bm-person-card:popover-open) .bm-person-trigger>.ui-icon{rotate:180deg}
+.bm-person-card[popover]{position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 16px));padding:14px 16px;border:1px solid var(--glass-edge);border-radius:14px;background:var(--menu-surface);color:var(--ink);box-shadow:var(--glass-shadow),0 14px 32px rgb(16 24 40 / .14)}
+.bm-person-card dl,.bm-person>dl{display:grid;gap:2px;margin:12px 0 0;font-size:14px;line-height:1.4}
+.bm-person>dl{margin:0}
+.bm-person-card dt,.bm-person>dl dt{font-weight:600;color:var(--ink)}
+.bm-person-card dd,.bm-person>dl dd{margin:0 0 8px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.bm-person-card dd:last-child,.bm-person>dl dd:last-child{margin-bottom:0}
+.bm-person-card dd a,.bm-person>dl dd a{color:var(--link);text-decoration:none}
+.bm-person-card dd a:hover,.bm-person-card dd a:focus-visible{text-decoration:underline}
+/* Walkthrough fixes batch 6 (UX-11): clean opt-out checkbox below Found private clue when plain items have no hidden mark. */
+.found-no-clue{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 8px;padding:4px 0;color:var(--ink);font-size:14.5px;font-weight:500;cursor:pointer}
+.found-no-clue[hidden]{display:none}
+.found-no-clue input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--primary)}
+/* Walkthrough fixes batch 6 (UX-14): thumbnail preview inside #saved-proof-list on report edit mode. */
+.saved-proof-main{display:flex;align-items:center;gap:12px;min-width:0}
+.saved-proof-thumb{flex:none;width:52px;height:52px;border:1px solid var(--line);border-radius:8px;background:var(--media);object-fit:cover}
+.saved-proof-item.is-removed .saved-proof-thumb{opacity:.45;filter:grayscale(.6)}
+
+/* ---- Motion batch 2 + perf: server-rendered desktop navigation visible at first paint, locked link weight so active never shifts neighbors. ---- */
+@media(min-width:1000px){
+  .app-nav>.nav-content[hidden]{display:flex!important}
+  .app-nav .nav-link{font-weight:600}
+}
+
+/* ---- Motion batch 2 + perf: cross-document View Transitions (frozen root & header, smooth page body crossfade). ---- */
+@media(prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  .app-header{view-transition-name:app-header}
+  #main-content{view-transition-name:page}
+  ::view-transition-group(root){animation-duration:0s}
+  ::view-transition-old(root){animation:none;opacity:0}
+  ::view-transition-new(root){animation:none;mix-blend-mode:normal}
+  ::view-transition-group(app-header){z-index:2;animation-duration:0s}
+  ::view-transition-old(app-header){animation:none;opacity:0}
+  ::view-transition-new(app-header){animation:none;mix-blend-mode:normal;height:100%;width:100%}
+  ::view-transition-group(page){z-index:1;animation:none}
+  ::view-transition-old(page),::view-transition-new(page){height:auto;overflow:clip}
+  ::view-transition-old(page){animation:refind-vt-out var(--vt-out) var(--motion-ease) both}
+  ::view-transition-new(page){animation:refind-vt-in var(--vt-in) var(--motion-ease) both}
+  @keyframes refind-vt-out{from{opacity:1}to{opacity:0}}
+  @keyframes refind-vt-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+}
+
+/* ---- Motion batch 2 + perf: desktop nav highlight glide via CSS anchor positioning + View Transitions (only .nav-pill moves). ---- */
+.nav-pill{display:none}
+@supports (anchor-name:--a){
+  @media(min-width:1000px){
+    .primary-links{position:relative;isolation:isolate}
+    .primary-links .nav-link{position:relative;z-index:1}
+    .primary-links .nav-link[aria-current="page"]{anchor-name:--nav-current;background:transparent}
+    .primary-links .nav-link[aria-current="page"]:hover{background:transparent}
+    .primary-links:has(.nav-link[aria-current="page"])>.nav-pill{
+      display:block;position:absolute;z-index:0;pointer-events:none;
+      position-anchor:--nav-current;
+      left:anchor(left);top:anchor(top);width:anchor-size(width);height:anchor-size(height);
+      border-radius:10px;background:var(--primary-soft);
+    }
+    @media(prefers-reduced-motion:no-preference){
+      .primary-links:has(.nav-link[aria-current="page"])>.nav-pill{view-transition-name:nav-pill}
+      #nav-home{view-transition-name:nav-link-home}
+      .primary-links [data-main-nav="browse"]{view-transition-name:nav-link-browse}
+      .primary-links [data-main-nav="report"]{view-transition-name:nav-link-report}
+      .primary-links [data-main-nav="my-reports"]{view-transition-name:nav-link-my-reports}
+      .primary-links [data-main-nav="history"]{view-transition-name:nav-link-history}
+      .primary-links [data-main-nav="notifications"]{view-transition-name:nav-link-notifications}
+      ::view-transition-group(nav-pill){z-index:3;animation-duration:var(--motion-base);animation-timing-function:var(--motion-ease);overflow:hidden;border-radius:10px}
+      ::view-transition-old(nav-pill){animation:none;opacity:0;height:100%;width:100%}
+      ::view-transition-new(nav-pill){animation:none;mix-blend-mode:normal;height:100%;width:100%}
+      ::view-transition-group(nav-link-home),::view-transition-group(nav-link-browse),::view-transition-group(nav-link-report),::view-transition-group(nav-link-my-reports),::view-transition-group(nav-link-history),::view-transition-group(nav-link-notifications){z-index:4;animation-duration:0s}
+      ::view-transition-old(nav-link-home),::view-transition-old(nav-link-browse),::view-transition-old(nav-link-report),::view-transition-old(nav-link-my-reports),::view-transition-old(nav-link-history),::view-transition-old(nav-link-notifications){animation:none;opacity:0}
+      ::view-transition-new(nav-link-home),::view-transition-new(nav-link-browse),::view-transition-new(nav-link-report),::view-transition-new(nav-link-my-reports),::view-transition-new(nav-link-history),::view-transition-new(nav-link-notifications){animation:none;mix-blend-mode:normal}
+    }
+  }
+}
+
+/* ---- Motion batch 2: sliding pill behind active button in tab groups. ---- */
+.has-tab-pill{position:relative;isolation:isolate}
+.has-tab-pill>button{position:relative;z-index:1}
+.has-tab-pill>.tab-pill{position:absolute;top:0;left:0;z-index:0;pointer-events:none;box-sizing:border-box;border-radius:var(--radius-control);background:var(--primary-soft);border:1px solid var(--primary)}
+.has-tab-pill>.tab-pill[hidden]{display:none}
+.has-tab-pill:not(.report-type-switch):not(.bm-type-filter):not(.photo-search-toggle)>.type-tab.active,
+.has-tab-pill:not(.report-type-switch):not(.bm-type-filter):not(.photo-search-toggle)>.type-tab.active:hover{background:transparent;border-color:transparent}
+.report-type-switch.has-tab-pill>.tab-pill{background:var(--primary);border-color:var(--primary)}
+.report-type-switch.has-tab-pill>.type-tab.active,
+.report-type-switch.has-tab-pill>.type-tab.active:hover{background:transparent;border-color:transparent;color:var(--primary-text)}
+.bm-type-filter.has-tab-pill>.tab-pill,.photo-search-toggle.has-tab-pill>.tab-pill{border:0;border-radius:0;background:var(--primary-soft)}
+.bm-type-filter.has-tab-pill>.bm-type-btn.active,.bm-type-filter.has-tab-pill>.bm-type-btn.active:hover,
+.photo-search-toggle.has-tab-pill>button.active,.photo-search-toggle.has-tab-pill>button.active:hover{background:transparent}
+@media(prefers-reduced-motion:no-preference){
+  .has-tab-pill.is-tab-pill-ready>.tab-pill{transition:transform var(--motion-base) var(--motion-ease),width var(--motion-base) var(--motion-ease)}
+}
+@media(forced-colors:active){
+  .has-tab-pill>.tab-pill{background:Canvas;border:2px solid Highlight}
+}
+
+/* ---- Motion batch 3: dialogs and popovers fade + scale (.98 -> 1) on open and close. ---- */
+@media(prefers-reduced-motion:no-preference){
+  dialog,.bm-person-card[popover]{
+    opacity:0;transform:scale(.98);
+    transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease),overlay var(--motion-base) var(--motion-ease) allow-discrete,display var(--motion-base) var(--motion-ease) allow-discrete;
+  }
+  dialog[open],.bm-person-card:popover-open{opacity:1;transform:scale(1)}
+  .appearance-panel[open]{animation:none}
+  @starting-style{
+    dialog[open],.bm-person-card:popover-open{opacity:0;transform:scale(.98)}
+  }
+  dialog::backdrop{
+    opacity:0;
+    transition:opacity var(--motion-fast) var(--motion-ease),overlay var(--motion-base) var(--motion-ease) allow-discrete,display var(--motion-base) var(--motion-ease) allow-discrete;
+  }
+  dialog[open]::backdrop{opacity:1}
+  @starting-style{
+    dialog[open]::backdrop{opacity:0}
+  }
+}
+
+/* ---- Motion batch 3: account menu and phone menu fade + 6px drop on open (@starting-style). ---- */
+@media(prefers-reduced-motion:no-preference){
+  #account-menu:not([hidden]){
+    opacity:1;transform:translateY(0);
+    transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease);
+  }
+  @starting-style{
+    #account-menu:not([hidden]){opacity:0;transform:translateY(-6px)}
+  }
+  @media(max-width:999px){
+    .app-nav>.nav-content:not([hidden]){
+      opacity:1;transform:translateY(0);
+      transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease);
+    }
+    @starting-style{
+      .app-nav>.nav-content:not([hidden]){opacity:0;transform:translateY(-6px)}
+    }
+  }
+}
+
+/* ---- Motion batch 3: floating top-centre toasts (#shell-feedback) with zero page movement. ---- */
+#shell-feedback{
+  position:fixed;top:calc(var(--app-header-height,70px) + 10px);left:50%;z-index:1050;
+  width:min(480px,calc(100vw - 2 * var(--page-gutter)));margin:0;
+  transform:translate3d(-50%,0,0);
+  box-shadow:0 14px 34px rgb(15 25 50 / .18),var(--glass-shadow);
+}
+:root[data-theme="dark"] #shell-feedback{box-shadow:0 16px 38px rgb(0 0 0 / .45),var(--glass-shadow)}
+@media(prefers-reduced-motion:no-preference){
+  #shell-feedback:not([hidden]){
+    opacity:1;transform:translate3d(-50%,0,0);
+    transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease);
+  }
+  #shell-feedback.is-hiding{opacity:0;transform:translate3d(-50%,-6px,0);pointer-events:none}
+  @starting-style{
+    #shell-feedback:not([hidden]){opacity:0;transform:translate3d(-50%,-6px,0)}
+  }
+}
+
+/* ---- Motion batch 3: list re-render crossfades (dim + 150ms fade-in, no movement) and Home discovery space reservation. ---- */
+#home-reports{min-height:300px}
+#bm-queue-list[aria-busy="true"],#notification-results[aria-busy="true"]{opacity:.6;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .discovery-grid,#bm-queue-list,#notification-results{transition:opacity var(--motion-fast) var(--motion-ease)}
+  .discovery-grid[aria-busy="true"]:has(>:not(.skeleton-card)){opacity:.6;pointer-events:none}
+  .discovery-grid[aria-busy="true"]>:not(.skeleton-card){opacity:1}
+  .discovery-grid>:not(.skeleton-card),#bm-queue-list>.bm-queue-card,#bm-queue-list>.empty-state,#notification-results>.notification-group,#notification-results>.empty-state{
+    animation:refind-list-in var(--motion-fast) var(--motion-ease);
+  }
+  @keyframes refind-list-in{from{opacity:0}}
+}
+
+/* ---- Motion batch 3: tactile button press dip (.98) and CSS saving spinner on aria-busy buttons. ---- */
+.btn[aria-busy="true"]{cursor:wait}
+@media(prefers-reduced-motion:no-preference){
+  .btn{transition:transform var(--motion-fast) var(--motion-ease),background-color 120ms ease,border-color 120ms ease,color 120ms ease,box-shadow 120ms ease}
+  .btn:not(:disabled):not(.disabled):active{transform:scale(.98)}
+  .btn[aria-busy="true"]{gap:8px}
+  .btn[aria-busy="true"]:not(.profile-name-save):not(.avatar-stage-save)::before{
+    content:"";flex:none;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+    animation:refind-spin 650ms linear infinite;
+  }
+  .profile-name-save[aria-busy="true"]::before,.avatar-stage-save[aria-busy="true"]::before{
+    width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+    background:none;-webkit-mask:none;mask:none;animation:refind-spin 650ms linear infinite;
+  }
+  @keyframes refind-spin{to{transform:rotate(360deg)}}
+}
+
+/* ---- Motion batch 3: progress line fill (300ms scaleX/scaleY once on page open) for item journey and claim steps. ---- */
+@media(prefers-reduced-motion:no-preference){
+  .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::before{
+    border-top-style:dashed;border-top-color:var(--line);
+  }
+  .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::after{
+    content:"";position:absolute;top:10px;left:calc(-50% + 16px);right:calc(50% + 16px);height:2px;
+    background:var(--primary);transform-origin:left center;pointer-events:none;
+    animation:refind-progress-x var(--step-dur,300ms) var(--motion-ease) var(--step-delay,0ms) both;
+  }
+  .journey-steps.is-progress-fill>.journey-step.is-closed.is-current:not(:first-child)::after{background:var(--muted)}
+  @keyframes refind-progress-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @media(max-width:519px){
+    .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::before{
+      border-top:0;border-left-style:dashed;border-left-color:var(--line);
+    }
+    .journey-steps.is-progress-fill>.journey-step:is(.is-done,.is-current):not(:first-child)::after{
+      top:calc(-50% + 14px);bottom:calc(50% + 14px);left:10px;right:auto;width:2px;height:auto;
+      transform-origin:center top;animation-name:refind-progress-y;
+    }
+    @keyframes refind-progress-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  }
+}
+
+/* ---- Motion batch 3: single count pulse (1 -> 1.12 -> 1, 300ms) when unread or tab counts change. ---- */
+.tab-count:not(:empty){display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+  .is-count-pulse{animation:refind-count-pulse 300ms var(--motion-ease)}
+  @keyframes refind-count-pulse{0%{transform:scale(1)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
+}
+
+/* ---- Motion batch 3: 250ms root crossfade on user theme switch (nothing moves). ---- */
+@media(prefers-reduced-motion:no-preference){
+  :root[data-theme-transition] .app-header,
+  :root[data-theme-transition] #main-content,
+  :root[data-theme-transition] .nav-pill,
+  :root[data-theme-transition] .primary-links .nav-link{view-transition-name:none!important}
+  :root[data-theme-transition]::view-transition-group(root){animation-duration:var(--motion-slow)}
+  :root[data-theme-transition]::view-transition-old(root){animation:refind-vt-out var(--motion-slow) var(--motion-ease) both;opacity:1}
+  :root[data-theme-transition]::view-transition-new(root){animation:refind-theme-in var(--motion-slow) var(--motion-ease) both}
+  @keyframes refind-theme-in{from{opacity:0}to{opacity:1}}
+}
