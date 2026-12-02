@@ -5,13 +5,13 @@
 :root{
   --space-5:32px;
   --card-media-height:176px;
-  --card-surface:rgb(255 255 255 / .82);
-  --surface-panel:rgb(255 255 255 / .85);
-  --surface-header:rgb(248 251 255 / .9);
+  --card-surface:rgb(255 255 255 / .78);
+  --surface-panel:rgb(255 255 255 / .82);
+  --surface-header:rgb(248 250 255 / .88);
   --surface-popup:rgb(250 252 255 / .96);
   --surface-edge:rgb(255 255 255 / .88);
-  --surface-shadow:0 10px 30px rgb(34 54 104 / .08),0 1px 2px rgb(34 54 104 / .05),inset 0 1px 0 rgb(255 255 255 / .95);
-  --header-shadow:0 6px 22px rgb(34 54 104 / .07),inset 0 -1px 0 rgb(205 218 240 / .55);
+  --surface-shadow:0 12px 32px rgb(34 44 104 / .1),0 1px 2px rgb(34 44 104 / .06),inset 0 1px 0 rgb(255 255 255 / .95);
+  --header-shadow:0 6px 22px rgb(34 44 104 / .08),inset 0 -1px 0 rgb(205 215 240 / .6);
   --skeleton-base:#e8edf6; --skeleton-shine:#f5f7fc;
   --motion-ease:cubic-bezier(.2,.7,.25,1);
   --motion-fast:150ms; --motion-base:200ms; --motion-slow:250ms;
@@ -19,13 +19,13 @@
 }
 @media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms;--vt-out:96ms;--vt-in:144ms}}
 :root[data-theme="dark"]{
-  --card-surface:rgb(16 27 48 / .82);
-  --surface-panel:rgb(16 27 48 / .85);
-  --surface-header:rgb(13 23 41 / .9);
-  --surface-popup:rgb(16 27 48 / .96);
-  --surface-edge:rgb(195 218 255 / .16);
-  --surface-shadow:0 14px 36px rgb(2 6 16 / .36),0 1px 2px rgb(2 6 16 / .22),inset 0 1px 0 rgb(215 232 255 / .14);
-  --header-shadow:0 8px 24px rgb(2 6 16 / .32),inset 0 -1px 0 rgb(195 218 255 / .12);
+  --card-surface:rgb(15 23 42 / .78);
+  --surface-panel:rgb(15 23 42 / .8);
+  --surface-header:rgb(13 20 38 / .86);
+  --surface-popup:rgb(16 25 46 / .96);
+  --surface-edge:rgb(218 228 255 / .18);
+  --surface-shadow:0 16px 40px rgb(3 6 18 / .42),0 1px 2px rgb(3 6 18 / .24),inset 0 1px 0 rgb(228 236 255 / .16);
+  --header-shadow:0 8px 24px rgb(3 6 18 / .34),inset 0 -1px 0 rgb(218 228 255 / .14);
   --skeleton-base:#1a2840;--skeleton-shine:#22344f;
 }
 @media (prefers-reduced-transparency:reduce),(forced-colors:active){
@@ -36,8 +36,9 @@
 }
 
 /* Performance + glassmorphism: reserve vertical scrollbar gutter so centered header/content never shift between short
-   and tall pages, and use zero-blur translucent surfaces with crisp specular top-edge highlights over the static mesh. */
-html{scrollbar-gutter:stable}
+   and tall pages, match html base to prevent overscroll flashes, and use zero-blur translucent glass surfaces. */
+html{scrollbar-gutter:stable;background-color:#eef4ff}
+:root[data-theme="dark"]{background-color:#0b1026}
 .discovery-card,.activity-card{background:var(--card-surface);border-color:var(--surface-edge);box-shadow:var(--surface-shadow);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .empty-state,.auth-card,.landing-card,.next-card,.filter-panel,.notification-list,.account-card,.form-card:not(.private-card),.detail-card,.bm-queue,.bm-detail{background:var(--surface-panel);border-color:var(--surface-edge);box-shadow:var(--surface-shadow);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .app-header{background:var(--surface-header);border-bottom-color:var(--surface-edge);box-shadow:var(--header-shadow);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -307,26 +308,30 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
    (student.js), matching the full-width segmented rule below 768px. */
 .compact-tabs{display:none}
 @media(max-width:767px){.type-tabs.has-compact-select{display:none}.compact-tabs{display:block;min-height:48px;margin:12px 0;border-color:var(--control);border-radius:var(--radius-control)}}
-/* Background: single static, zero-fringe cool brand aurora CSS mesh (blue, cyan, soft indigo/violet) on body::before.
-   Zero extra DOM nodes, zero animations, zero GPU layers. Hidden automatically under reduced transparency / forced colors. */
+/* Background: single static, vibrant multi-color glassmorphism CSS mesh (magenta/pink, royal violet, cobalt blue,
+   luminous cyan/aqua) fixed to the full viewport (inset:0, never cuts off at any scroll depth). Zero extra DOM nodes,
+   zero animations, zero GPU layers. Hidden automatically under reduced transparency / forced colors. */
 body{position:relative}
 body::before{
+  position:fixed;inset:0;width:100%;height:100%;
   background:
-    radial-gradient(ellipse 64% 58% at 12% 12%,rgb(91 143 249 / .26) 0%,rgb(91 143 249 / .09) 36%,rgb(91 143 249 / 0) 68%),
-    radial-gradient(ellipse 58% 54% at 88% 10%,rgb(56 205 224 / .24) 0%,rgb(56 205 224 / .08) 36%,rgb(56 205 224 / 0) 66%),
-    radial-gradient(ellipse 56% 56% at 78% 58%,rgb(156 132 250 / .2) 0%,rgb(156 132 250 / .07) 36%,rgb(156 132 250 / 0) 66%),
-    radial-gradient(ellipse 60% 54% at 16% 88%,rgb(75 212 223 / .22) 0%,rgb(75 212 223 / .07) 36%,rgb(75 212 223 / 0) 66%),
-    radial-gradient(ellipse 58% 52% at 90% 90%,rgb(99 138 245 / .22) 0%,rgb(99 138 245 / .07) 34%,rgb(99 138 245 / 0) 64%),
-    #f4f7fc;
+    radial-gradient(ellipse 68% 58% at 12% 14%,rgb(167 110 250 / .44) 0%,rgb(167 110 250 / .18) 38%,rgb(167 110 250 / 0) 72%),
+    radial-gradient(ellipse 62% 54% at 46% 18%,rgb(244 114 182 / .38) 0%,rgb(244 114 182 / .14) 38%,rgb(244 114 182 / 0) 70%),
+    radial-gradient(ellipse 60% 56% at 90% 18%,rgb(56 189 248 / .42) 0%,rgb(56 189 248 / .16) 38%,rgb(56 189 248 / 0) 70%),
+    radial-gradient(ellipse 58% 54% at 86% 74%,rgb(45 212 191 / .38) 0%,rgb(45 212 191 / .14) 38%,rgb(45 212 191 / 0) 70%),
+    radial-gradient(ellipse 64% 58% at 18% 86%,rgb(99 138 245 / .4) 0%,rgb(99 138 245 / .16) 38%,rgb(99 138 245 / 0) 72%),
+    radial-gradient(ellipse 56% 50% at 56% 84%,rgb(251 146 116 / .32) 0%,rgb(251 146 116 / .1) 38%,rgb(251 146 116 / 0) 68%),
+    linear-gradient(135deg,#f3ecff 0%,#eef4ff 50%,#eaf9fc 100%);
 }
 :root[data-theme="dark"] body::before{
   background:
-    radial-gradient(ellipse 64% 58% at 12% 14%,rgb(79 124 246 / .28) 0%,rgb(79 124 246 / .1) 36%,rgb(79 124 246 / 0) 68%),
-    radial-gradient(ellipse 58% 54% at 88% 10%,rgb(34 211 238 / .22) 0%,rgb(34 211 238 / .08) 34%,rgb(34 211 238 / 0) 64%),
-    radial-gradient(ellipse 56% 56% at 76% 58%,rgb(139 92 246 / .2) 0%,rgb(139 92 246 / .07) 36%,rgb(139 92 246 / 0) 66%),
-    radial-gradient(ellipse 60% 54% at 16% 86%,rgb(20 184 212 / .2) 0%,rgb(20 184 212 / .06) 36%,rgb(20 184 212 / 0) 66%),
-    radial-gradient(ellipse 58% 52% at 90% 90%,rgb(91 143 249 / .22) 0%,rgb(91 143 249 / .07) 34%,rgb(91 143 249 / 0) 62%),
-    #09101e;
+    radial-gradient(ellipse 68% 58% at 14% 16%,rgb(217 48 134 / .52) 0%,rgb(192 38 148 / .24) 38%,rgb(192 38 148 / 0) 72%),
+    radial-gradient(ellipse 64% 62% at 54% 46%,rgb(147 51 234 / .44) 0%,rgb(124 58 237 / .18) 40%,rgb(124 58 237 / 0) 74%),
+    radial-gradient(ellipse 56% 52% at 92% 14%,rgb(6 182 212 / .48) 0%,rgb(14 165 233 / .18) 38%,rgb(14 165 233 / 0) 70%),
+    radial-gradient(ellipse 62% 56% at 82% 72%,rgb(236 72 153 / .44) 0%,rgb(219 39 119 / .16) 40%,rgb(219 39 119 / 0) 72%),
+    radial-gradient(ellipse 64% 58% at 12% 88%,rgb(14 165 233 / .46) 0%,rgb(37 99 235 / .2) 40%,rgb(37 99 235 / 0) 74%),
+    radial-gradient(ellipse 58% 54% at 46% 94%,rgb(59 130 246 / .42) 0%,rgb(67 56 202 / .18) 40%,rgb(67 56 202 / 0) 72%),
+    linear-gradient(135deg,#120b29 0%,#0d1538 48%,#07192d 100%);
 }
 /* ---- Professor UI/UX refinements, batch 4: hierarchy and guidance. Differs from native 47eea86 on purpose. ---- */
 /* Field labels are readable and tied to their own value: 2px from the value, 16px between pairs. Values keep the emphasis. */
