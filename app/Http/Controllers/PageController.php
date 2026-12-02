@@ -13,6 +13,15 @@ use Illuminate\Support\Facades\DB;
 
 final class PageController
 {
+    public static function asset(string $path): string
+    {
+        $clean = ltrim($path, '/');
+        $full = public_path($clean);
+        $mtime = @filemtime($full);
+
+        return $mtime ? $clean.'?v='.$mtime : $clean;
+    }
+
     private function navData(Request $r, AuthService $auth, ?\App\Models\User $u, string $page): array
     {
         return [

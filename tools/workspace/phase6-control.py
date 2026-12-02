@@ -63,9 +63,17 @@ def save(path, data):
     path.write_text(json.dumps(data, indent=2), encoding='utf-8')
 
 
-def php_args(port):
+def legacy_php_args(port):
     return ['-c', str(INI), '-d', 'error_log=' + str(STATE / 'php-error.log'), '-d', 'upload_tmp_dir=' + str(STATE / 'uploads'),
             '-d', 'sys_temp_dir=' + str(STATE / 'tmp'), '-S', '127.0.0.1:' + str(port), '-t', str(APP / 'public'), str(APP / 'tools/server.php')]
+
+
+def php_args(port):
+    return ['-c', str(INI), '-d', 'error_log=' + str(STATE / 'php-error.log'), '-d', 'upload_tmp_dir=' + str(STATE / 'uploads'),
+            '-d', 'sys_temp_dir=' + str(STATE / 'tmp'),
+            '-d', 'opcache.enable_cli=1', '-d', 'opcache.memory_consumption=64',
+            '-d', 'opcache.validate_timestamps=1', '-d', 'opcache.revalidate_freq=2',
+            '-S', '127.0.0.1:' + str(port), '-t', str(APP / 'public'), str(APP / 'tools/server.php')]
 
 
 def live(record):
@@ -82,7 +90,7 @@ def live(record):
 
 
 def checked_web(record):
-    if Path(record['exe']).resolve() != PHP.resolve() or record.get('profile') != PROFILE or not any(record['required_args'] == php_args(port) for port in PORTS):
+    if Path(record['exe']).resolve() != PHP.resolve() or record.get('profile') != PROFILE or not any(record['required_args'] in (php_args(port), legacy_php_args(port)) for port in PORTS):
         raise RuntimeError('Process command is outside the ' + PROFILE + ' launch template')
     return live(record)
 

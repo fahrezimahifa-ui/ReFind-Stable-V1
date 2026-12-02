@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <script src="js/theme.js"></script>
+  <script src="{{ $asset('js/theme.js') }}"></script>
   <link rel="preload" href="assets/fonts/Manrope-variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="app-base" content="{{ $BASE_PATH }}">
-  <title>My profile · ReFind</title><link rel="icon" type="image/svg+xml" href="assets/refind-logo-mark.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/refind-favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="assets/refind-shortcut-180.png"><link rel="stylesheet" href="vendor/bootstrap.min.css"><link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="css/auth.css"><link rel="stylesheet" href="css/styles.css">
-<link rel="stylesheet" href="{{ $BASE_PATH }}css/polish.css"></head>
+  <title>My profile · ReFind</title><link rel="icon" type="image/svg+xml" href="assets/refind-logo-mark.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/refind-favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="assets/refind-shortcut-180.png"><link rel="stylesheet" href="{{ $asset('vendor/bootstrap.min.css') }}"><link rel="stylesheet" href="{{ $asset('css/theme.css') }}"><link rel="stylesheet" href="{{ $asset('css/auth.css') }}"><link rel="stylesheet" href="{{ $asset('css/styles.css') }}">
+<link rel="stylesheet" href="{{ $BASE_PATH }}{{ $asset('css/polish.css') }}"></head>
 <body data-page="profile" data-requires-auth="true">
   @include('partials.navbar')
   <main id="main-content" tabindex="-1" class="account-main profile-main">
@@ -58,6 +58,6 @@
   </dialog>
   <dialog id="avatar-view-dialog" class="avatar-view-dialog" aria-label="Profile photo"><img id="avatar-view-image" alt="Your profile photo"><button type="button" class="avatar-stage-icon avatar-view-close" id="avatar-view-close" aria-label="Close photo" title="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></dialog>
   <dialog id="avatar-remove-dialog" class="confirm-dialog avatar-remove-dialog" aria-labelledby="avatar-remove-title" aria-describedby="avatar-remove-desc"><h2 id="avatar-remove-title">Remove your profile picture?</h2><p id="avatar-remove-desc">Your initials will be shown on your profile and reports instead.</p><div class="account-actions"><button class="btn btn-outline" id="avatar-remove-cancel" type="button">Cancel</button><button class="btn btn-danger" id="avatar-remove-confirm" type="button">Remove</button></div></dialog>
-  <script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/avatar-editor.js"></script><script src="js/account-ui.js"></script><script src="js/profile.js"></script>
+  <script src="{{ $asset('vendor/jquery.min.js') }}"></script><script src="{{ $asset('js/api.js') }}"></script><script src="{{ $asset('js/shell.js') }}"></script><script src="{{ $asset('js/avatar-editor.js') }}"></script><script src="{{ $asset('js/account-ui.js') }}"></script><script src="{{ $asset('js/profile.js') }}"></script>
 </body>
 </html>

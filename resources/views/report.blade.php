@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <script src="js/theme.js"></script>
-  <link rel="preload" href="assets/fonts/Manrope-variable.woff2" as="font" type="font/woff2" crossorigin="anonymous"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="app-base" content="{{ $BASE_PATH }}"><title>Report an item · ReFind</title><link rel="icon" type="image/svg+xml" href="assets/refind-logo-mark.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/refind-favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="assets/refind-shortcut-180.png"><link rel="stylesheet" href="vendor/bootstrap.min.css"><link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="css/auth.css"><link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/student.css"><link rel="stylesheet" href="{{ $BASE_PATH }}css/polish.css"></head>
+  <script src="{{ $asset('js/theme.js') }}"></script>
+  <link rel="preload" href="assets/fonts/Manrope-variable.woff2" as="font" type="font/woff2" crossorigin="anonymous"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="app-base" content="{{ $BASE_PATH }}"><title>Report an item · ReFind</title><link rel="icon" type="image/svg+xml" href="assets/refind-logo-mark.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/refind-favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="assets/refind-shortcut-180.png"><link rel="stylesheet" href="{{ $asset('vendor/bootstrap.min.css') }}"><link rel="stylesheet" href="{{ $asset('css/theme.css') }}"><link rel="stylesheet" href="{{ $asset('css/auth.css') }}"><link rel="stylesheet" href="{{ $asset('css/styles.css') }}"><link rel="stylesheet" href="{{ $asset('css/student.css') }}"><link rel="stylesheet" href="{{ $BASE_PATH }}{{ $asset('css/polish.css') }}"></head>
 <body data-page="report" data-requires-auth="true">
 @include('partials.navbar')
 <main id="main-content" tabindex="-1" class="student-main form-main">
@@ -40,5 +40,5 @@
   <p class="report-visibility" id="report-visibility"><strong>Who can see this report?</strong> Signed-in ReFind users see the item name, category, description, public photos, campus area and spot, date and approximate time, status, and your display name and profile picture. <span id="report-visibility-private">{{ $reportFound ? 'Your private clue and any private photos are seen only by Building Management.' : 'Ownership details and private photos are seen only by Building Management.' }}</span></p>
   <div class="sticky-form-actions"><a class="btn btn-outline" id="report-cancel" href="my-reports.html">Cancel</a><button class="btn btn-primary" id="report-submit" type="submit">Submit report</button></div></form>
 </main>
-<script src="vendor/jquery.min.js"></script><script src="js/api.js"></script><script src="js/shell.js"></script><script src="js/student-common.js"></script><script src="js/uploads.js"></script><script src="js/student.js"></script>
+<script src="{{ $asset('vendor/jquery.min.js') }}"></script><script src="{{ $asset('js/api.js') }}"></script><script src="{{ $asset('js/shell.js') }}"></script><script src="{{ $asset('js/student-common.js') }}"></script><script src="{{ $asset('js/uploads.js') }}"></script><script src="{{ $asset('js/student.js') }}"></script>
 </body></html>

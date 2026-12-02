@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Database\PinnedMariaDbConnection;
 use App\Foundation\WriteCoordinator;
+use App\Http\Controllers\PageController;
 use App\Services\AuthService;
 use App\Services\ReportEffects;
 use App\Services\RuleMatcher;
@@ -14,6 +15,7 @@ use App\Support\Workspace;
 use Illuminate\Database\Connectors\MariaDbConnector;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 final class AppServiceProvider extends ServiceProvider
@@ -31,12 +33,11 @@ final class AppServiceProvider extends ServiceProvider
             $pdo = function () use ($config) {
                 Workspace::assertDatabase($config);
                 $pdo = (new MariaDbConnector)->connect($config);
-                $server = $pdo->query('SELECT @@port AS port,@@datadir AS datadir')->fetch(\PDO::FETCH_ASSOC);
-                if ((int) $server['port'] !== 3307 || Workspace::norm($server['datadir']) !== Workspace::norm(Workspace::ROOT.'/state/mariadb-data')) {
+                $check = $pdo->query('SELECT @@port AS port,@@datadir AS datadir,(SELECT workspace_id FROM _workspace_owner LIMIT 1) AS workspace_id')->fetch(\PDO::FETCH_ASSOC);
+                if ((int) ($check['port'] ?? 0) !== 3307 || Workspace::norm((string) ($check['datadir'] ?? '')) !== Workspace::norm(Workspace::ROOT.'/state/mariadb-data')) {
                     throw new \RuntimeException('Unexpected database instance.');
                 }
-                $owner = $pdo->query('SELECT workspace_id FROM _workspace_owner')->fetchColumn();
-                if ($owner !== Workspace::profile()['workspace_id']) {
+                if (($check['workspace_id'] ?? null) !== Workspace::profile()['workspace_id']) {
                     throw new \RuntimeException('Database ownership mismatch.');
                 }
 
@@ -56,6 +57,7 @@ final class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        View::share('asset', static fn (string $path): string => PageController::asset($path));
         // Listening on the dispatcher must never resolve the default connection.
         $this->app['events']->listen(QueryExecuted::class, function (QueryExecuted $query): void {
             if (config('refind.query_metrics')) {
