@@ -46,15 +46,15 @@ final class BlobMediaStore
         $path = ltrim($relative, '/');
         $response = Http::withToken($this->token)
             ->withHeaders([
-                'x-api-version' => '7',
+                'x-api-version' => '13',
                 'x-content-type' => $contentType,
                 'x-add-random-suffix' => '0',
                 'x-allow-overwrite' => '1',
-                'x-access' => 'private',
+                'x-vercel-blob-access' => 'private',
             ])
             ->timeout(20)
             ->withBody($bytes, $contentType)
-            ->put('https://blob.vercel-storage.com/'.$path);
+            ->put('https://vercel.com/api/blob/?pathname='.rawurlencode($path));
         if (! $response->successful()) {
             throw new RuntimeException('Private blob upload failed (HTTP '.$response->status().').');
         }
@@ -78,11 +78,11 @@ final class BlobMediaStore
     public function delete(string $relative): void
     {
         $response = Http::withToken($this->token)
-            ->withHeaders(['x-api-version' => '7'])
+            ->withHeaders(['x-api-version' => '13'])
             ->acceptJson()
             ->asJson()
             ->timeout(15)
-            ->post('https://blob.vercel-storage.com/delete', [
+            ->post('https://vercel.com/api/blob/delete', [
                 'urls' => [$this->storeUrl($relative)],
             ]);
         if (! $response->successful() && $response->status() !== 404) {
