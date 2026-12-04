@@ -5,28 +5,45 @@
 :root{
   --space-5:32px;
   --card-media-height:176px;
-  --card-surface:rgb(255 255 255 / .9);
-  --surface-panel:rgb(255 255 255 / .92);
-  --surface-header:rgb(248 250 255 / .96);
-  --surface-popup:rgb(248 250 255 / .97);
+  --card-surface:rgb(255 255 255 / .78);
+  --surface-panel:rgb(255 255 255 / .82);
+  --surface-header:rgb(248 250 255 / .88);
+  --surface-popup:rgb(250 252 255 / .96);
+  --surface-edge:rgb(255 255 255 / .88);
+  --surface-shadow:0 12px 32px rgb(34 44 104 / .1),0 1px 2px rgb(34 44 104 / .06),inset 0 1px 0 rgb(255 255 255 / .95);
+  --header-shadow:0 6px 22px rgb(34 44 104 / .08),inset 0 -1px 0 rgb(205 215 240 / .6);
   --skeleton-base:#e8edf6; --skeleton-shine:#f5f7fc;
   --motion-ease:cubic-bezier(.2,.7,.25,1);
   --motion-fast:150ms; --motion-base:200ms; --motion-slow:250ms;
   --vt-out:120ms; --vt-in:180ms;
 }
 @media(max-width:767px){:root{--motion-fast:120ms;--motion-base:160ms;--motion-slow:200ms;--vt-out:96ms;--vt-in:144ms}}
-:root[data-theme="dark"]{--card-surface:rgb(19 31 53 / .9);--surface-panel:rgb(19 31 53 / .92);--surface-header:rgb(19 31 53 / .96);--surface-popup:rgb(19 31 53 / .97);--skeleton-base:#1a2840;--skeleton-shine:#22344f}
-@media (prefers-reduced-transparency:reduce),(forced-colors:active){:root{--card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel)}:root[data-theme="dark"]{--card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel)}}
+:root[data-theme="dark"]{
+  --card-surface:rgb(15 23 42 / .78);
+  --surface-panel:rgb(15 23 42 / .8);
+  --surface-header:rgb(13 20 38 / .86);
+  --surface-popup:rgb(16 25 46 / .96);
+  --surface-edge:rgb(218 228 255 / .18);
+  --surface-shadow:0 16px 40px rgb(3 6 18 / .42),0 1px 2px rgb(3 6 18 / .24),inset 0 1px 0 rgb(228 236 255 / .16);
+  --header-shadow:0 8px 24px rgb(3 6 18 / .34),inset 0 -1px 0 rgb(218 228 255 / .14);
+  --skeleton-base:#1a2840;--skeleton-shine:#22344f;
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root,:root[data-theme="dark"]{
+    --card-surface:var(--panel);--surface-panel:var(--panel);--surface-header:var(--panel);--surface-popup:var(--panel);
+    --surface-edge:var(--line);--surface-shadow:var(--panel-shadow);--header-shadow:none;
+  }
+}
 
-/* Performance: reserve vertical scrollbar gutter so centered header/content never shift between short and tall pages,
-   replace per-frame backdrop-filter blurs with lightweight translucent surfaces, and pause ambient layers during transitions. */
-html{scrollbar-gutter:stable}
-.discovery-card,.activity-card{background:var(--card-surface);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.empty-state,.auth-card,.landing-card,.next-card,.filter-panel,.notification-list,.account-card,.form-card:not(.private-card),.detail-card,.bm-queue,.bm-detail{background:var(--surface-panel);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.app-header{background:var(--surface-header);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.avatar-dialog,.photo-dialog,.confirm-dialog,.operation-dialog,.sticky-form-actions,.bm-detail-actions,.account-menu,.appearance-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.account-menu,.appearance-panel,.photo-dialog,.confirm-dialog,.operation-dialog{background:var(--surface-popup)}
-:root[data-motion="paused"] .ambient-layer,:root[data-vt-active] .ambient-layer,:root[data-theme-transition] .ambient-layer{animation-play-state:paused!important;will-change:auto!important}
+/* Performance + glassmorphism: reserve vertical scrollbar gutter so centered header/content never shift between short
+   and tall pages, match html base to prevent overscroll flashes, and use zero-blur translucent glass surfaces. */
+html{scrollbar-gutter:stable;background-color:#eef4ff}
+:root[data-theme="dark"]{background-color:#0b1026}
+.discovery-card,.activity-card{background:var(--card-surface);border-color:var(--surface-edge);box-shadow:var(--surface-shadow);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.empty-state,.auth-card,.landing-card,.next-card,.filter-panel,.notification-list,.account-card,.form-card:not(.private-card),.detail-card,.bm-queue,.bm-detail{background:var(--surface-panel);border-color:var(--surface-edge);box-shadow:var(--surface-shadow);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.app-header{background:var(--surface-header);border-bottom-color:var(--surface-edge);box-shadow:var(--header-shadow);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.avatar-dialog,.photo-dialog,.confirm-dialog,.operation-dialog,.sticky-form-actions,.bm-detail-actions,.account-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.account-menu,.photo-dialog,.confirm-dialog,.operation-dialog{background:var(--surface-popup)}
 
 /* Buttons: a disabled primary action must not look available. Keep its colours and fade it instead: opacity
    changes instantly, so enabling a button never passes through a low-contrast colour transition. */
@@ -291,16 +308,31 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
    (student.js), matching the full-width segmented rule below 768px. */
 .compact-tabs{display:none}
 @media(max-width:767px){.type-tabs.has-compact-select{display:none}.compact-tabs{display:block;min-height:48px;margin:12px 0;border-color:var(--control);border-radius:var(--radius-control)}}
-/* Background: a scrolling layer of soft pools runs the full length of every page above the fixed wash. Two tile heights
-   that do not divide each other make the placement look irregular. Static: nothing animates. */
+/* Background: single static, vibrant multi-color glassmorphism CSS mesh (magenta/pink, royal violet, cobalt blue,
+   luminous cyan/aqua) fixed to the full viewport (inset:0, never cuts off at any scroll depth). Zero extra DOM nodes,
+   zero animations, zero GPU layers. Hidden automatically under reduced transparency / forced colors. */
 body{position:relative}
-body::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(ellipse 34% 360px at 86% 540px,rgb(var(--blue-rgb) / calc(var(--wash-alpha) * var(--pool-strength) * 0.55)),transparent 100%) 0 0/100% 1700px repeat-y,
-  radial-gradient(ellipse 30% 330px at 10% 1180px,rgb(var(--lilac-rgb) / calc(var(--wash-alpha) * var(--pool-strength) * 0.6)),transparent 100%) 0 0/100% 1700px repeat-y,
-  radial-gradient(ellipse 26% 280px at 62% 1380px,rgb(var(--cyan-rgb) / calc(var(--wash-alpha) * var(--pool-strength) * 0.5)),transparent 100%) 0 0/100% 1700px repeat-y,
-  radial-gradient(ellipse 30% 300px at 24% 760px,rgb(var(--pink-rgb) / calc(var(--wash-alpha) * var(--pool-strength) * 0.55)),transparent 100%) 0 0/100% 1100px repeat-y,
-  radial-gradient(ellipse 28% 280px at 90% 330px,rgb(var(--orange-rgb) / calc(var(--wash-alpha) * var(--pool-strength) * 0.6)),transparent 100%) 0 0/100% 1100px repeat-y}
-@media(prefers-reduced-transparency:reduce),(forced-colors:active){body::after{display:none}}
+body::before{
+  position:fixed;inset:0;width:100%;height:100%;
+  background:
+    radial-gradient(ellipse 68% 58% at 12% 14%,rgb(167 110 250 / .44) 0%,rgb(167 110 250 / .18) 38%,rgb(167 110 250 / 0) 72%),
+    radial-gradient(ellipse 62% 54% at 46% 18%,rgb(244 114 182 / .38) 0%,rgb(244 114 182 / .14) 38%,rgb(244 114 182 / 0) 70%),
+    radial-gradient(ellipse 60% 56% at 90% 18%,rgb(56 189 248 / .42) 0%,rgb(56 189 248 / .16) 38%,rgb(56 189 248 / 0) 70%),
+    radial-gradient(ellipse 58% 54% at 86% 74%,rgb(45 212 191 / .38) 0%,rgb(45 212 191 / .14) 38%,rgb(45 212 191 / 0) 70%),
+    radial-gradient(ellipse 64% 58% at 18% 86%,rgb(99 138 245 / .4) 0%,rgb(99 138 245 / .16) 38%,rgb(99 138 245 / 0) 72%),
+    radial-gradient(ellipse 56% 50% at 56% 84%,rgb(251 146 116 / .32) 0%,rgb(251 146 116 / .1) 38%,rgb(251 146 116 / 0) 68%),
+    linear-gradient(135deg,#f3ecff 0%,#eef4ff 50%,#eaf9fc 100%);
+}
+:root[data-theme="dark"] body::before{
+  background:
+    radial-gradient(ellipse 68% 58% at 14% 16%,rgb(217 48 134 / .52) 0%,rgb(192 38 148 / .24) 38%,rgb(192 38 148 / 0) 72%),
+    radial-gradient(ellipse 64% 62% at 54% 46%,rgb(147 51 234 / .44) 0%,rgb(124 58 237 / .18) 40%,rgb(124 58 237 / 0) 74%),
+    radial-gradient(ellipse 56% 52% at 92% 14%,rgb(6 182 212 / .48) 0%,rgb(14 165 233 / .18) 38%,rgb(14 165 233 / 0) 70%),
+    radial-gradient(ellipse 62% 56% at 82% 72%,rgb(236 72 153 / .44) 0%,rgb(219 39 119 / .16) 40%,rgb(219 39 119 / 0) 72%),
+    radial-gradient(ellipse 64% 58% at 12% 88%,rgb(14 165 233 / .46) 0%,rgb(37 99 235 / .2) 40%,rgb(37 99 235 / 0) 74%),
+    radial-gradient(ellipse 58% 54% at 46% 94%,rgb(59 130 246 / .42) 0%,rgb(67 56 202 / .18) 40%,rgb(67 56 202 / 0) 72%),
+    linear-gradient(135deg,#120b29 0%,#0d1538 48%,#07192d 100%);
+}
 /* ---- Professor UI/UX refinements, batch 4: hierarchy and guidance. Differs from native 47eea86 on purpose. ---- */
 /* Field labels are readable and tied to their own value: 2px from the value, 16px between pairs. Values keep the emphasis. */
 :root{--label:#33405a}
@@ -507,12 +539,16 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
     box-shadow:0 18px 44px rgb(15 25 50 / .2),var(--glass-shadow)}
   .app-nav>.nav-content[hidden]{display:none}
   .app-nav>.nav-content .nav-account{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-  /* Backdrop scrim (z-index 1020) sits above page content and below .app-header (1030) and #appearance-panel (1060). */
-  body:has(.app-nav>.nav-content:not([hidden]),#appearance-panel[open])>.shell-feedback-wrap::after{content:"";position:fixed;inset:0;z-index:1020;background:rgb(5 9 18 / .58);pointer-events:none}
-  :root[data-theme="dark"] .app-nav>.nav-content,:root[data-theme="dark"] #appearance-panel{border-color:rgb(155 179 255 / .28);background:var(--menu-surface);box-shadow:0 20px 48px rgb(0 0 0 / .55),var(--glass-shadow)}
+  /* Backdrop scrim (z-index 1020) sits above page content and below .app-header (1030). */
+  body:has(.app-nav>.nav-content:not([hidden]))>.shell-feedback-wrap::after{content:"";position:fixed;inset:0;z-index:1020;background:rgb(5 9 18 / .58);pointer-events:none}
+  :root[data-theme="dark"] .app-nav>.nav-content{border-color:rgb(155 179 255 / .28);background:var(--menu-surface);box-shadow:0 20px 48px rgb(0 0 0 / .55),var(--glass-shadow)}
 }
-@media(max-width:479px){#appearance-panel{left:16px!important;right:16px!important;width:auto!important;max-width:none}}
-@media(forced-colors:active){body:has(.app-nav>.nav-content:not([hidden]),#appearance-panel[open])>.shell-feedback-wrap::after{display:none}}
+@media(forced-colors:active){body:has(.app-nav>.nav-content:not([hidden]))>.shell-feedback-wrap::after{display:none}}
+/* Direct Light/Dark theme toggle button: show Sun in dark mode, Moon in light mode (target mode). */
+.appearance-toggle .theme-icon-sun{display:none}
+.appearance-toggle .theme-icon-moon{display:block}
+:root[data-theme="dark"] .appearance-toggle .theme-icon-sun{display:block}
+:root[data-theme="dark"] .appearance-toggle .theme-icon-moon{display:none}
 @media(min-width:600px) and (max-width:999px){.app-nav>.nav-content{left:auto;width:min(360px,calc(100vw - 2 * var(--page-gutter)))}}
 /* ---- Stable round 4, batch B (owner note): cards float like 3D cards on mouse hover. They lift, tilt slightly toward
    the pointer (at most 6deg, from student-common.js variables) and catch a soft light. Transform only, so nothing else
@@ -568,10 +604,10 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .avatar-menu-danger svg{color:var(--danger)}
 .avatar-menu-danger::before{content:"";position:absolute;top:-4px;left:10px;right:10px;height:1px;background:var(--line)}
 .profile-card>#avatar-feedback{margin:0;text-align:left}
-.profile-name-line{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px}
+.profile-name-line{display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);align-items:center;column-gap:4px;min-height:44px}
 .profile-name-line[hidden],.profile-name-form[hidden]{display:none}
-.profile-name-line h2{margin:0;font-size:26px;line-height:1.25;font-weight:700;overflow-wrap:anywhere;text-align:center}
-.profile-name-edit{color:var(--muted)}
+.profile-name-line h2{grid-column:2;margin:0;font-size:26px;line-height:1.25;font-weight:700;overflow-wrap:anywhere;text-align:center}
+.profile-name-edit{grid-column:3;justify-self:start;color:var(--muted)}
 .profile-name-edit:hover{color:var(--primary-hover);background:var(--primary-soft)}
 .profile-name-form .field{margin:0;text-align:left}
 .profile-name-input{display:flex;align-items:center;gap:var(--space-1)}
@@ -976,7 +1012,6 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
     transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-base) var(--motion-ease),overlay var(--motion-base) var(--motion-ease) allow-discrete,display var(--motion-base) var(--motion-ease) allow-discrete;
   }
   dialog[open],.bm-person-card:popover-open{opacity:1;transform:scale(1)}
-  .appearance-panel[open]{animation:none}
   @starting-style{
     dialog[open],.bm-person-card:popover-open{opacity:0;transform:scale(.98)}
   }
