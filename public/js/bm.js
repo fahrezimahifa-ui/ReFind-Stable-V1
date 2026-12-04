@@ -526,7 +526,7 @@ $(async function () {
     } else if (action === 'rejected') {
       intro = 'A rejection is final: the claimant cannot claim this item again.';
     } else if (action === 'custody') {
-      intro = 'Owners see this on the item, so they know where to collect it. Choosing the Building Management desk records that you received it.';
+      intro = 'Owners see this on the item.';
     }
     $('#operation-intro').text(intro);
     $('#operation-confirm-label').text(action === 'complete' ? 'I confirm this item was physically returned to the verified claimant.' : action === 'status' ? 'I understand this status is final and the report becomes read-only.' : 'I reviewed this record and confirm the decision.');

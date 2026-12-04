@@ -25,7 +25,7 @@
         <label class="custody-choice"><input type="radio" name="r-custody" id="r-custody-desk" value="AT_OTHER_DESK"> <span>I left it at a security post or desk</span></label>
         <div class="field custody-place" id="r-custody-place-wrap" hidden><label for="r-custody-place">Which desk or post? *</label><input class="form-control" id="r-custody-place" type="text" maxlength="120" placeholder="For example Pos Security Lobi C"><span class="field-error" id="r-custody-place-error" data-error="custody_location" hidden></span></div>
         <label class="custody-choice"><input type="radio" name="r-custody" id="r-custody-bm" value="AT_BM_DESK"> <span>I handed it to Building Management</span></label>
-        <span class="hint" id="r-custody-hint">The owner sees this on the item, so they know where to look.</span><p class="hint custody-locked" id="r-custody-locked" hidden>Building Management has received this item and keeps this up to date.</p><span class="field-error" id="r-custody-error" data-error="custody" hidden></span>
+        <span class="hint" id="r-custody-hint">Owners see this on the item.</span><p class="hint custody-locked" id="r-custody-locked" hidden>Received by Building Management.</p><span class="field-error" id="r-custody-error" data-error="custody" hidden></span>
       </fieldset>
     </div></section>
     <details class="form-card optional-media" id="public-photo-section" open><summary>3 · Public item photos<span class="hint">Optional but recommended · up to 4 photos help others recognize the item</span></summary>

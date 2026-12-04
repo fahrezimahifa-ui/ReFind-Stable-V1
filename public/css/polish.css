@@ -1147,6 +1147,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .custody-field .custody-place[hidden]{display:none}
 .custody-note{display:block;margin-top:2px;color:var(--value);font-size:13.5px;font-weight:400}
 .custody-value{display:block}
+.discovery-card .card-meta.card-stored{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bm-detail .custody-update{display:inline-block;margin-top:4px}
 /* IS301 research: a claim answers Building Management's three desk questions; student and BM views list them apart. */
 .claim-questions-hint{margin:0 0 4px}

@@ -21,15 +21,17 @@ window.StudentUI=(()=>{
   function chips(item){const box=$('<div>').addClass('chips').append(stateChip(item.status_code,statusNames[item.status_code]||item.status_name));const demo=demoChip(item.title);if(demo)box.append(demo);return box;}
   // Card time line: "Found 20 Nov 2026, 10:15 WIB" (no time when it was not recorded); the type word leads.
   // SD-01 'Stored at' (IS301 research): where a Found item is now; on cards it sits above the date line, so dates still line up. Empty when not recorded, for Lost reports and once returned.
-  function custodyText(item){if(item.item_type!=='FOUND'||!item.custody_status||item.status_code==='RESOLVED')return '';if(item.custody_status==='WITH_FINDER')return 'With the finder';if(item.custody_status==='AT_OTHER_DESK')return item.custody_location||'A campus desk';return 'Building Management desk'+(item.custody_location?' · '+item.custody_location:'');}
-  function custodyNote(item){if(!custodyText(item))return '';if(item.custody_status==='AT_OTHER_DESK')return 'Left there by the finder';if(item.custody_status==='AT_BM_DESK')return item.custody_received_at?'Received by Building Management on '+date(item.custody_received_at):'Handed in by the finder · not yet confirmed by Building Management';return 'The finder still has it';}
-  function storedLine(item){const text=custodyText(item);return text?$('<p>').addClass('card-meta card-stored').append($('<span>').addClass('card-type').text('Stored at'),' '+text):null;}
+  function custodyText(item){if(item.item_type!=='FOUND'||!item.custody_status||item.status_code==='RESOLVED')return '';if(item.custody_status==='WITH_FINDER')return 'With the finder';if(item.custody_status==='AT_OTHER_DESK')return item.custody_location||'A campus desk';return 'Building Management'+(item.custody_location?' · '+item.custody_location:'');}
+  // Owner review (4 Dec): short texts. Only Building Management sees a note, and only for its own desk.
+  function custodyNote(item){if(!custodyText(item)||item.custody_status!=='AT_BM_DESK')return '';return item.custody_received_at?'Received '+date(item.custody_received_at):'Not confirmed yet';}
+  // Cards keep one short line: the BM storage spot stays on the item page; long desk names end in an ellipsis.
+  function storedLine(item){const text=custodyText(item);if(!text)return null;const short=item.custody_status==='AT_BM_DESK'?'Building Management':text;return $('<p>').addClass('card-meta card-stored').attr('title','Stored at '+text).append($('<span>').addClass('card-type').text('Stored at'),' '+short);}
   // IS301 research: the claim asks Building Management's three desk questions, saved together in the one answer column.
   // Older single-text answers stay as they are (claimAnswer returns null for them).
   const answerLabels=['When lost: ','Where lost: ','Marks: '];
   function composeClaimAnswer(when,where,marks){return answerLabels[0]+when+'\n'+answerLabels[1]+where+'\n'+answerLabels[2]+marks;}
   function claimAnswer(text){const m=/^When lost: (.*)\nWhere lost: (.*)\nMarks: ([\s\S]*)$/.exec(String(text||'').replace(/\r\n/g,'\n'));return m?{when:m[1],where:m[2],marks:m[3]}:null;}
-  function claimAnswerList(text){const parts=claimAnswer(text);if(!parts)return null;const list=$('<dl>').addClass('claim-answers');[['When lost',parts.when],['Where lost',parts.where],['Marks only the owner knows',parts.marks]].forEach(([term,value])=>list.append($('<div>').append($('<dt>').text(term),$('<dd>').text(value))));return list;}
+  function claimAnswerList(text){const parts=claimAnswer(text);if(!parts)return null;const list=$('<dl>').addClass('claim-answers');[['When lost',parts.when],['Where lost',parts.where],['Marks',parts.marks]].forEach(([term,value])=>list.append($('<div>').append($('<dt>').text(term),$('<dd>').text(value))));return list;}
   function eventLine(item){return $('<p>').addClass('card-meta card-when').append($('<span>').addClass('card-type').text(item.item_type==='FOUND'?'Found':'Lost'),' '+date(item.event_date)+(item.event_time?', '+item.event_time.slice(0,5)+' WIB':''));}
   // One link per card: the title link (a.card-details) stretches over the whole card in polish.css, so the
   // photo is decorative and keyboard users get a single, descriptive tab stop.
