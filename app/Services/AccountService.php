@@ -7,6 +7,7 @@ use App\Foundation\MediaJournal;
 use App\Foundation\WriteContext;
 use App\Foundation\WriteCoordinator;
 use App\Models\User;
+use App\Support\CloudBucketStore;
 use App\Support\Contract;
 use App\Support\Workspace;
 use Illuminate\Http\Request;
@@ -197,6 +198,33 @@ final class AccountService
     private function verifyCurrent(array $record, string $password): void
     {
         $key = hash_hmac('sha256', 'password-change|'.$record['user_id'].'|'.request()->server('REMOTE_ADDR', 'local'), Workspace::profile()['key']);
+        if (Workspace::isCloud()) {
+            $valid = CloudBucketStore::locked('password_attempts', function (array $buckets) use ($key, $record, $password): array {
+                $now = now()->timestamp;
+                foreach ($buckets as $id => $bucket) {
+                    if (($bucket['start'] ?? 0) + 900 <= $now) {
+                        unset($buckets[$id]);
+                    }
+                }
+                if (($buckets[$key]['count'] ?? 0) >= 5) {
+                    throw new ContractError('Too many password verification attempts. Please wait before trying again.', 429, 'password_rate_limited', [], ['Retry-After' => (string) max(1, $buckets[$key]['start'] + 900 - $now)]);
+                }
+                $ok = password_verify($password, $record['password_hash']);
+                if ($ok) {
+                    unset($buckets[$key]);
+                } else {
+                    $buckets[$key] ??= ['start' => $now, 'count' => 0];
+                    $buckets[$key]['count']++;
+                }
+
+                return [$buckets, $ok];
+            }, 1800);
+            if (! $valid) {
+                $this->field('current_password', 'Current password did not match.');
+            }
+
+            return;
+        }
         $file = fopen(Workspace::storage().'/auth/password-attempts.json', 'c+');
         if (! $file || ! flock($file, LOCK_EX)) {
             throw new RuntimeException('Password verification limiter unavailable.');

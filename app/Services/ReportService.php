@@ -10,6 +10,7 @@ use App\Foundation\WriteCoordinator;
 use App\Repositories\ItemReadRepository;
 use App\Support\Contract;
 use App\Support\Workspace;
+use App\Visual\DbIndexStore;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -165,7 +166,7 @@ return $ids;
             }
             $started = true;
 
-            return $this->writes->run($operation, function (WriteContext $context) use ($user, $data, $action, $id, $type, $values, $noHiddenMark, $staged, $operation) {
+            $result = $this->writes->run($operation, function (WriteContext $context) use ($user, $data, $action, $id, $type, $values, $noHiddenMark, $staged, $operation) {
                 $db = $context->connection;
                 $ids = array_map(fn ($x) => (int) $x->item_id, $db->select('SELECT item_id FROM items WHERE item_type<>?', [$type]));
                 if ($id) {
@@ -230,6 +231,21 @@ return $ids;
 
                 return ['id' => (string) $id, 'action' => $action];
             }, $fault, $commitTransport);
+            if (Workspace::isCloud() && $action !== 'delete' && $staged['ITEM'] !== []) {
+                $store = new DbIndexStore;
+                $rows = DB::select("SELECT photo_id, file_path FROM item_photos WHERE item_id=? AND photo_kind='ITEM'", [(int) $result['id']]);
+                foreach ($rows as $row) {
+                    if (in_array($row->file_path, $staged['ITEM'], true)) {
+                        $local = Workspace::media().'/'.$row->file_path;
+                        $bytes = is_file($local) ? @file_get_contents($local) : false;
+                        if (is_string($bytes) && $bytes !== '') {
+                            $store->indexInline((int) $row->photo_id, $row->file_path, $bytes);
+                        }
+                    }
+                }
+            }
+
+            return $result;
         } catch (Throwable$error) {
             if (! $started) {
                 try {

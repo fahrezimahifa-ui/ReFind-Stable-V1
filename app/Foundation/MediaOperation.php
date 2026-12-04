@@ -133,10 +133,21 @@ final class MediaOperation
     public function promote(): void
     {
         $this->state('promoting');
+        $cloud = Workspace::isCloud();
+        $blobs = $cloud ? new BlobMediaStore : null;
+        $mimes = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
         foreach ($this->data['new'] as $x) {
             $source = MediaJournal::scoped($x['staged']);
             if (! is_file($source) || hash_file('sha256', $source) !== $x['sha256']) {
                 throw new RuntimeException('Staged file integrity failed.');
+            }
+            if ($blobs) {
+                $ext = strtolower(pathinfo($x['final'], PATHINFO_EXTENSION));
+                $bytes = file_get_contents($source);
+                if (! is_string($bytes)) {
+                    throw new RuntimeException('Staged file read failed.');
+                }
+                $blobs->put($x['final'], $bytes, $mimes[$ext] ?? 'application/octet-stream');
             }
             $this->files->move($source, MediaJournal::scoped('app/private/refind/'.$x['final']));
         }
@@ -144,6 +155,7 @@ final class MediaOperation
 
     public function cleanup(bool $committed, callable $referenced): bool
     {
+        $blobs = Workspace::isCloud() ? new BlobMediaStore : null;
         try {
             foreach ($this->data['new'] as $x) {
                 $this->files->remove(MediaJournal::scoped($x['staged']));
@@ -151,12 +163,18 @@ final class MediaOperation
                     if ($referenced($x['final'])) {
                         throw new RuntimeException('Rollback media is referenced; manual review required.');
                     }
+                    if ($blobs) {
+                        $blobs->delete($x['final']);
+                    }
                     $this->files->remove(MediaJournal::scoped('app/private/refind/'.$x['final']));
                 }
             }
             if ($committed) {
                 foreach ($this->data['removed'] as $path) {
                     if (! $referenced($path)) {
+                        if ($blobs) {
+                            $blobs->delete($path);
+                        }
                         $this->files->remove(MediaJournal::scoped('app/private/refind/'.$path));
                     }
                 }

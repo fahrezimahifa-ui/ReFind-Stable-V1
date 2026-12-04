@@ -102,6 +102,28 @@ final class VisualConfig
         if (app()->bound('refind.visual.config')) {
             return self::parse(app('refind.visual.config')); // feature tests only (bound in code, never from input)
         }
+        if (Workspace::isCloud()) {
+            $envKey = trim((string) getenv('GEMINI_API_KEY'));
+            if ($envKey === '') {
+                return null;
+            }
+
+            return [
+                'provider' => 'gemini',
+                'embedding_model' => 'gemini-embedding-2',
+                'dimensions' => 768,
+                'strategy' => 'image_embedding',
+                'rerank' => false,
+                'timeout_seconds' => 10,
+                'user_per_minute' => 9,
+                'install_per_minute' => 30,
+                'daily_cap' => 500,
+                'auto_index' => true,
+                'key_file' => '',
+                'vision_model' => null,
+                'request_format' => 'openai',
+            ];
+        }
         $file = Workspace::storage().'/visual.json';
         if (! is_file($file)) {
             return null;
@@ -132,6 +154,14 @@ final class VisualConfig
     /** Reads the key: no links or redirects, at most 512 printable characters. Never log or return the value. */
     public static function key(array $config): string
     {
+        if (Workspace::isCloud()) {
+            $key = trim((string) getenv('GEMINI_API_KEY'));
+            if (! preg_match('/^[\x21-\x7E]{8,512}$/D', $key)) {
+                throw new \RuntimeException('Photo search key unreadable.');
+            }
+
+            return $key;
+        }
         $file = $config['key_file'] ?? self::DEFAULTS['key_file'];
         Workspace::assertPath($file);
         if (! is_file($file) || is_link($file)) {

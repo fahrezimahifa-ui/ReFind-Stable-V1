@@ -26,7 +26,7 @@ final class ClaimStages
 
     public static function forProfile(string $profile, string|false|null $override): array
     {
-        $base = self::PROFILES[$profile] ?? [];
+        $base = $profile === 'vercel' && Workspace::isCloud() ? self::ALL : (self::PROFILES[$profile] ?? []);
         if ($base === [] || $override === false || $override === null) {
             return $base;
         }
