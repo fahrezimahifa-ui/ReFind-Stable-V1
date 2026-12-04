@@ -8,7 +8,9 @@ use App\Foundation\UploadStager;
 use App\Foundation\WriteContext;
 use App\Foundation\WriteCoordinator;
 use App\Repositories\ItemReadRepository;
+use App\Support\ClaimStages;
 use App\Support\Contract;
+use App\Support\Custody;
 use App\Support\Workspace;
 use App\Visual\DbIndexStore;
 use Illuminate\Http\Request;
@@ -128,7 +130,7 @@ return $ids;
         if ($original) {
             $this->repo->requireEditableItem($user, $original);
         }
-        Contract::allowed($data, ['action', 'id', 'type', 'title', 'description', 'category_id', 'location_id', 'location_detail', 'date', 'time', 'clue', 'no_hidden_mark', 'keep_photo_ids', 'keep_ownership_ids', 'visual_opt_in', '_csrf']);
+        Contract::allowed($data, ['action', 'id', 'type', 'title', 'description', 'category_id', 'location_id', 'location_detail', 'date', 'time', 'clue', 'no_hidden_mark', 'keep_photo_ids', 'keep_ownership_ids', 'visual_opt_in', 'custody', 'custody_location', '_csrf']);
         Contract::allowed($request->files->all(), ['photos', 'ownershipPhotos']);
         $type = $original['item_type'] ?? strtoupper(Contract::text($data, 'type', 10));
         if (! in_array($type, ['LOST', 'FOUND'], true)) {
@@ -145,6 +147,17 @@ return $ids;
         $values = $action === 'delete' ? null : $this->values($data, $type);
         $public = $action === 'delete' ? [] : $this->files($request, 'photos', 4);
         $proof = $action === 'delete' ? [] : $this->files($request, 'ownershipPhotos', 2);
+        // Custody is optional in the API (NULL = not recorded, and an edit without it keeps the stored value); the form requires it.
+        $custody = null;
+        if ($action !== 'delete' && Custody::sent($data)) {
+            if ($type !== 'FOUND') {
+                $this->field('custody', 'Only Found reports record where the item is now.');
+            }
+            if (! ClaimStages::has('custody')) {
+                $this->field('custody', 'Recording where the item is now is not available here.');
+            }
+            $custody = Custody::parse($data);
+        }
         if (isset($data['visual_opt_in'])) {
             $this->field('visual_opt_in', 'Visual indexing is unavailable.');
         }
@@ -166,7 +179,7 @@ return $ids;
             }
             $started = true;
 
-            $result = $this->writes->run($operation, function (WriteContext $context) use ($user, $data, $action, $id, $type, $values, $noHiddenMark, $staged, $operation) {
+            $result = $this->writes->run($operation, function (WriteContext $context) use ($user, $data, $action, $id, $type, $values, $noHiddenMark, $staged, $operation, $custody) {
                 $db = $context->connection;
                 $ids = array_map(fn ($x) => (int) $x->item_id, $db->select('SELECT item_id FROM items WHERE item_type<>?', [$type]));
                 if ($id) {
@@ -204,10 +217,18 @@ return $ids;
                     $created = ! $id;
                     if ($created) {
                         $open = (int) $db->selectOne("SELECT status_id FROM item_statuses WHERE status_code='OPEN'")->status_id;
-                        $db->insert('INSERT INTO items(reporter_user_id,category_id,location_id,status_id,item_type,title,description,location_detail,event_date,event_time,verification_clue)VALUES(?,?,?,?,?,?,?,?,?,?,?)', [(int) $user['user_id'], $category, $location, $open, $type, $title, $description, $detail ?: null, $date, $time, $clue]);
+                        if ($custody) {
+                            $db->insert('INSERT INTO items(reporter_user_id,category_id,location_id,status_id,item_type,title,description,location_detail,event_date,event_time,verification_clue,custody_status,custody_location)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [(int) $user['user_id'], $category, $location, $open, $type, $title, $description, $detail ?: null, $date, $time, $clue, $custody[0], $custody[1]]);
+                        } else {
+                            $db->insert('INSERT INTO items(reporter_user_id,category_id,location_id,status_id,item_type,title,description,location_detail,event_date,event_time,verification_clue)VALUES(?,?,?,?,?,?,?,?,?,?,?)', [(int) $user['user_id'], $category, $location, $open, $type, $title, $description, $detail ?: null, $date, $time, $clue]);
+                        }
                         $id = (int) $db->getPdo()->lastInsertId();
                     } else {
                         $db->update('UPDATE items SET title=?,description=?,category_id=?,location_id=?,location_floor_id=NULL,location_detail=?,event_date=?,event_time=?,verification_clue=? WHERE item_id=?', [$title, $description, $category, $location, $detail ?: null, $date, $time, $clue, $id]);
+                        // Once Building Management has received the item at its desk, BM keeps custody up to date.
+                        if ($custody && $locked[$id]['custody_received_at'] === null) {
+                            $db->update('UPDATE items SET custody_status=?,custody_location=? WHERE item_id=?', [$custody[0], $custody[1], $id]);
+                        }
                         foreach ($old as $photo) {
                             if (! in_array((int) $photo->photo_id, array_merge($keepPublic, $keepProof), true)) {
                                 $db->delete('DELETE FROM item_photos WHERE photo_id=?', [(int) $photo->photo_id]);

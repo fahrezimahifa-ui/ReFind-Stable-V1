@@ -81,6 +81,8 @@ with sync_playwright() as playwright:
         expect(link).to_have_text('I think this is mine'); link.click()
         student.wait_for_url(lambda u: urlparse(u).path == '/claim.html'); ready(student)
         expect(student.locator('#claim-form')).to_be_visible()
+        # IS301 round (4 Dec 2026): the claim asks Building Management's three desk questions.
+        student.locator('#c-when').fill('Yesterday, around 3 pm'); student.locator('#c-where').fill('Library, second floor')
         student.locator('#c-answer').fill('Blue backpack with a yellow keyring and a torn left strap.')
         student.locator('details.private-card summary').click()
         student.locator('#c-proof').set_input_files(photo_file())

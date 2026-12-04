@@ -1136,3 +1136,21 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
   :root[data-theme-transition]::view-transition-new(root){animation:refind-theme-in var(--motion-slow) var(--motion-ease) both}
   @keyframes refind-theme-in{from{opacity:0}to{opacity:1}}
 }
+/* SD-01 'Stored at' (IS301 research, 4 Dec 2026): the Found report and BM's dialog ask where the item is now; cards and
+   item pages show it. The question reads like the other field labels; each choice is a 44 px target. */
+.custody-field{grid-column:1/-1;min-width:0;margin:0;padding:0;border:0}
+.custody-field legend{float:none;width:auto;margin:0 0 4px;padding:0;color:var(--ink);font-size:15px;font-weight:700;line-height:1.4}
+.custody-field .custody-choice{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:2px 0;color:var(--ink);font-size:14.5px;font-weight:500;cursor:pointer}
+.custody-field .custody-choice input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--primary)}
+.custody-field .custody-choice:has(input:disabled){color:var(--value);cursor:default}
+.custody-field .custody-place{margin:2px 0 8px 28px}
+.custody-field .custody-place[hidden]{display:none}
+.custody-note{display:block;margin-top:2px;color:var(--value);font-size:13.5px;font-weight:400}
+.custody-value{display:block}
+.bm-detail .custody-update{display:inline-block;margin-top:4px}
+/* IS301 research: a claim answers Building Management's three desk questions; student and BM views list them apart. */
+.claim-questions-hint{margin:0 0 4px}
+.claim-answers{display:grid;gap:10px;margin:0}
+.bm-block .claim-answers{margin-top:10px}
+.claim-answers dt{color:var(--ink);font-size:14px;font-weight:700;line-height:1.4}
+.claim-answers dd{margin:2px 0 0;color:var(--value);font-size:15px;font-weight:400;white-space:pre-line;overflow-wrap:anywhere}

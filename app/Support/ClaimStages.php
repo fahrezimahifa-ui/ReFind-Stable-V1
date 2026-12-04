@@ -16,13 +16,14 @@ final class ClaimStages
         // Phase 8 integration candidate: remaining native features (BM report status, notification read-marking,
         // account self-service and self-registration) on the disposable phase8-dev profile only.
         // 'visual' = photo search (owner decision 25 Nov 2026): phase8-dev first; the demo gets it only at promotion.
-        'phase8-dev' => ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'history', 'visual'],
+        'phase8-dev' => ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'history', 'visual', 'custody'],
         // The persistent localhost demo shows every journey on its own synthetic schema (owner authorization, 20 November 2026).
         // 'visual' added at the Stable 1.4.0 promotion (owner go-ahead, 27 Nov 2026).
-        'demo' => ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'history', 'visual'],
+        // 'custody' = SD-01 'Stored at' UI (IS301 research, 4 Dec 2026); the demo gets its grants only at promotion.
+        'demo' => ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'history', 'visual', 'custody'],
     ];
 
-    public const ALL = ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'history', 'visual'];
+    public const ALL = ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'history', 'visual', 'custody'];
 
     public static function forProfile(string $profile, string|false|null $override): array
     {

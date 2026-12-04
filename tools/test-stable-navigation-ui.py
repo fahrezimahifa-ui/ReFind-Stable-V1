@@ -210,6 +210,7 @@ def forms(browser):
     p.locator('[data-report-type="FOUND"]').click()
     p.locator('#r-title').fill('Round1 submitted report'); p.locator('#r-description').fill('Synthetic report submitted by the navigation suite.')
     p.locator('#r-category').select_option('8'); p.locator('#r-location').select_option('40'); p.locator('#r-clue').fill('Synthetic private clue for submit')
+    p.locator('#r-custody-finder').check()  # IS301 round (4 Dec 2026): Found reports say where the item is now
     p.locator('#report-submit').click(); p.wait_for_url('**/item.html?id=*'); ready(p)
     check('submitting did not ask before leaving', 'beforeunload' not in s.dialogs, s.dialogs)
     p.go_back(); p.wait_for_load_state('load'); p.wait_for_timeout(1200)

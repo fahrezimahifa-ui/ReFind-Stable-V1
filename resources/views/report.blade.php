@@ -3,7 +3,7 @@
 <head>
   <script src="{{ $asset('js/theme.js') }}"></script>
   <link rel="preload" href="assets/fonts/Manrope-variable.woff2" as="font" type="font/woff2" crossorigin="anonymous"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="app-base" content="{{ $BASE_PATH }}"><title>Report an item · ReFind</title><link rel="icon" type="image/svg+xml" href="assets/refind-logo-mark.svg"><link rel="icon" type="image/png" sizes="32x32" href="assets/refind-favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="assets/refind-shortcut-180.png"><link rel="stylesheet" href="{{ $asset('vendor/bootstrap.min.css') }}"><link rel="stylesheet" href="{{ $asset('css/theme.css') }}"><link rel="stylesheet" href="{{ $asset('css/auth.css') }}"><link rel="stylesheet" href="{{ $asset('css/styles.css') }}"><link rel="stylesheet" href="{{ $asset('css/student.css') }}"><link rel="stylesheet" href="{{ $BASE_PATH }}{{ $asset('css/polish.css') }}"></head>
-<body data-page="report" data-requires-auth="true">
+<body data-page="report" data-custody="{{ $CUSTODY }}" data-requires-auth="true">
 @include('partials.navbar')
 <main id="main-content" tabindex="-1" class="student-main form-main">
   <header class="page-heading"><div>@php($reportFound = strtolower((string) request('type')) === 'found' || preg_match('/^[1-9][0-9]{0,9}$/', (string) request('from')))<h1 id="report-heading">{{ request()->filled('edit') ? 'Edit report' : ($reportFound ? 'Report a Found item' : 'Report a Lost item') }}</h1><p id="report-intro">{{ $reportFound ? 'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.' : 'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.' }}</p></div></header>
@@ -20,6 +20,13 @@
       <div class="field"><label for="r-detail">Specific spot · optional</label><input class="form-control" id="r-detail" type="text" maxlength="500" placeholder="Floor, room or nearby landmark"><span class="field-error" id="r-detail-error" data-error="location_detail" hidden></span></div>
       <div class="field"><label for="r-date" id="r-date-label">Event date *</label><input class="form-control" id="r-date" type="date" required><span class="field-error" id="r-date-error" data-error="date" hidden></span></div>
       <div class="field"><label for="r-time">Approximate time · optional</label><input class="form-control" id="r-time" type="time" aria-describedby="r-time-hint"><span class="hint" id="r-time-hint">Leave blank if you do not know the time.</span><span class="field-error" id="r-time-error" data-error="time" hidden></span></div>
+      <fieldset class="field custody-field" id="custody-field" aria-describedby="r-custody-hint"{{ $reportFound ? '' : ' hidden' }}><legend id="r-custody-legend">Where is it now? *</legend>
+        <label class="custody-choice"><input type="radio" name="r-custody" id="r-custody-finder" value="WITH_FINDER"> <span>I still have it</span></label>
+        <label class="custody-choice"><input type="radio" name="r-custody" id="r-custody-desk" value="AT_OTHER_DESK"> <span>I left it at a security post or desk</span></label>
+        <div class="field custody-place" id="r-custody-place-wrap" hidden><label for="r-custody-place">Which desk or post? *</label><input class="form-control" id="r-custody-place" type="text" maxlength="120" placeholder="For example Pos Security Lobi C"><span class="field-error" id="r-custody-place-error" data-error="custody_location" hidden></span></div>
+        <label class="custody-choice"><input type="radio" name="r-custody" id="r-custody-bm" value="AT_BM_DESK"> <span>I handed it to Building Management</span></label>
+        <span class="hint" id="r-custody-hint">The owner sees this on the item, so they know where to look.</span><p class="hint custody-locked" id="r-custody-locked" hidden>Building Management has received this item and keeps this up to date.</p><span class="field-error" id="r-custody-error" data-error="custody" hidden></span>
+      </fieldset>
     </div></section>
     <details class="form-card optional-media" id="public-photo-section" open><summary>3 · Public item photos<span class="hint">Optional but recommended · up to 4 photos help others recognize the item</span></summary>
       <div id="saved-public" class="saved-media"></div><div class="upload-control" id="public-upload">
