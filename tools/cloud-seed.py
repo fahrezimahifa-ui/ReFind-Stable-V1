@@ -12,6 +12,7 @@ import struct
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -58,18 +59,19 @@ def seed_blob(args):
         raise RuntimeError(f'No JPEG files found under {media_root}')
     for idx, file_path in enumerate(files, 1):
         rel = file_path.relative_to(media_root).as_posix()
+        qs = urllib.parse.urlencode({'pathname': rel})
         req = urllib.request.Request(
-            f'https://blob.vercel-storage.com/{rel}',
+            f'https://vercel.com/api/blob/?{qs}',
             data=file_path.read_bytes(),
             method='PUT',
             headers={
                 'Authorization': f'Bearer {token}',
                 'Content-Type': 'image/jpeg',
-                'x-api-version': '7',
+                'x-api-version': '13',
                 'x-content-type': 'image/jpeg',
                 'x-add-random-suffix': '0',
                 'x-allow-overwrite': '1',
-                'x-access': 'private',
+                'x-vercel-blob-access': 'private',
             },
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
