@@ -1147,7 +1147,11 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .custody-field .custody-place[hidden]{display:none}
 .custody-note{display:block;margin-top:2px;color:var(--value);font-size:13.5px;font-weight:400}
 .custody-value{display:block}
-.discovery-card .card-meta.card-stored{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Card 'Stored at' section: a faded divider that stops short of the card edges (like the detail cards), the label on
+   its own line and the full place in up to two lines; the date line stays at the bottom, so dates still line up. */
+.discovery-card .card-meta.card-stored{position:relative;display:grid;gap:2px;margin:4px 0 0;padding:10px 0 0}
+.discovery-card .card-meta.card-stored::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--line) 18%,var(--line) 82%,transparent);pointer-events:none}
+.discovery-card .card-stored-value{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .bm-detail .custody-update{display:inline-block;margin-top:4px}
 /* IS301 research: a claim answers Building Management's three desk questions; student and BM views list them apart. */
 .claim-questions-hint{margin:0 0 4px}

@@ -24,8 +24,8 @@ window.StudentUI=(()=>{
   function custodyText(item){if(item.item_type!=='FOUND'||!item.custody_status||item.status_code==='RESOLVED')return '';if(item.custody_status==='WITH_FINDER')return 'With the finder';if(item.custody_status==='AT_OTHER_DESK')return item.custody_location||'A campus desk';return 'Building Management'+(item.custody_location?' · '+item.custody_location:'');}
   // Owner review (4 Dec): short texts. Only Building Management sees a note, and only for its own desk.
   function custodyNote(item){if(!custodyText(item)||item.custody_status!=='AT_BM_DESK')return '';return item.custody_received_at?'Received '+date(item.custody_received_at):'Not confirmed yet';}
-  // Cards keep one short line: the BM storage spot stays on the item page; long desk names end in an ellipsis.
-  function storedLine(item){const text=custodyText(item);if(!text)return null;const short=item.custody_status==='AT_BM_DESK'?'Building Management':text;return $('<p>').addClass('card-meta card-stored').attr('title','Stored at '+text).append($('<span>').addClass('card-type').text('Stored at'),' '+short);}
+  // Owner review (4 Dec): the full place, as its own small section of the card under a faded inset divider.
+  function storedLine(item){const text=custodyText(item);if(!text)return null;return $('<div>').addClass('card-meta card-stored').attr('title','Stored at '+text).append($('<span>').addClass('card-type').text('Stored at'),$('<span>').addClass('card-stored-value').text(text));}
   // IS301 research: the claim asks Building Management's three desk questions, saved together in the one answer column.
   // Older single-text answers stay as they are (claimAnswer returns null for them).
   const answerLabels=['When lost: ','Where lost: ','Marks: '];
