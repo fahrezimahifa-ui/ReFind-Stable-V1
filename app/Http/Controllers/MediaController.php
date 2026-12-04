@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\ContractError;
+use App\Foundation\BlobMediaStore;
 use App\Policies\MediaPolicy;
 use App\Services\AuthService;
 use App\Support\Contract;
@@ -80,6 +81,24 @@ final class MediaController
     {
         $path = Workspace::media().'/'.$relative;
         Workspace::assertPath($path);
+        if (! is_file($path) && Workspace::isCloud()) {
+            $bytes = (new BlobMediaStore)->get($relative);
+            if ($bytes === null) {
+                throw new ContractError('Photo not found.', 404, 'not_found');
+            }
+            $dir = dirname($path);
+            if (! is_dir($dir)) {
+                @mkdir($dir, 0700, true);
+            }
+            $tmp = @tempnam($dir, 'blob-');
+            if ($tmp && file_put_contents($tmp, $bytes) !== false && @rename($tmp, $path)) {
+                return $path;
+            }
+            if ($tmp) {
+                @unlink($tmp);
+            }
+            throw new ContractError('Photo not found.', 404, 'not_found');
+        }
         if (! is_file($path)) {
             throw new ContractError('Photo not found.', 404, 'not_found');
         }

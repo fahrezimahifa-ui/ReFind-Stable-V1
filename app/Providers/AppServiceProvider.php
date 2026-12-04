@@ -13,6 +13,7 @@ use App\Session\ReFindSessionManager;
 use App\Support\ReportQueryCounter;
 use App\Support\Workspace;
 use Illuminate\Database\Connectors\MariaDbConnector;
+use Illuminate\Database\Connectors\MySqlConnector;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
@@ -32,6 +33,9 @@ final class AppServiceProvider extends ServiceProvider
             Workspace::assertDatabase($config);
             $pdo = function () use ($config) {
                 Workspace::assertDatabase($config);
+                if (Workspace::isCloud()) {
+                    return (new MySqlConnector)->connect($config);
+                }
                 $pdo = (new MariaDbConnector)->connect($config);
                 $check = $pdo->query('SELECT @@port AS port,@@datadir AS datadir,(SELECT workspace_id FROM _workspace_owner LIMIT 1) AS workspace_id')->fetch(\PDO::FETCH_ASSOC);
                 if ((int) ($check['port'] ?? 0) !== 3307 || Workspace::norm((string) ($check['datadir'] ?? '')) !== Workspace::norm(Workspace::ROOT.'/state/mariadb-data')) {

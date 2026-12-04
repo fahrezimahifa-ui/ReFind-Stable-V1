@@ -9,6 +9,7 @@ use App\Foundation\WriteCoordinator;
 use App\Foundation\WriteFailure;
 use App\Models\User;
 use App\Support\ClaimStages;
+use App\Support\CloudBucketStore;
 use App\Support\Contract;
 use App\Support\Workspace;
 use Illuminate\Database\QueryException;
@@ -45,7 +46,7 @@ final class RegistrationService
 
     public static function available(): bool
     {
-        return ClaimStages::has('registration') && self::loopback(request()->server('REMOTE_ADDR'));
+        return ClaimStages::has('registration') && (Workspace::isCloud() || self::loopback(request()->server('REMOTE_ADDR')));
     }
 
     private function field(string $key, string $message): never
@@ -57,6 +58,28 @@ final class RegistrationService
     private function attempt(): void
     {
         $key = hash_hmac('sha256', 'registration-ip|'.request()->server('REMOTE_ADDR', 'local'), Workspace::profile()['key']);
+        if (Workspace::isCloud()) {
+            CloudBucketStore::locked('registration_attempts', function (array $buckets) use ($key): array {
+                $now = now()->timestamp;
+                foreach ($buckets as $id => $bucket) {
+                    if (! is_array($bucket) || ! is_int($bucket['start'] ?? null) || ! is_int($bucket['count'] ?? null) || $bucket['start'] > $now || $bucket['count'] < 1) {
+                        unset($buckets[$id]);
+                    } elseif ($bucket['start'] + 900 <= $now) {
+                        unset($buckets[$id]);
+                    }
+                }
+                $bucket = $buckets[$key] ?? ['start' => $now, 'count' => 0];
+                if ($bucket['count'] >= 10) {
+                    throw new ContractError('Too many account creation attempts. Please wait and try again.', 429, 'registration_rate_limited', [], ['Retry-After' => (string) max(1, $bucket['start'] + 900 - $now)]);
+                }
+                $bucket['count']++;
+                $buckets[$key] = $bucket;
+
+                return [$buckets, null];
+            }, 1800);
+
+            return;
+        }
         $file = fopen(Workspace::storage().'/auth/registration-attempts.json', 'c+');
         if (! $file || ! flock($file, LOCK_EX)) {
             throw new RuntimeException('Registration limiter unavailable.');

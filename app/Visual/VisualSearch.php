@@ -5,6 +5,7 @@ namespace App\Visual;
 use App\Exceptions\ContractError;
 use App\Repositories\ItemReadRepository;
 use App\Support\Contract;
+use App\Support\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -35,15 +36,19 @@ final class VisualSearch
         if ($calibration === null) {
             throw new ContractError('Photo search is unavailable. You can still search by keyword.', 503, 'visual_uncalibrated');
         }
-        $store = new IndexStore(VisualConfig::indexDir($provider->modelKey()));
-        $meta = $store->load($provider->modelKey());
         $photos = [];
         $owner = [];
         foreach (DB::select('SELECT p.photo_id,p.item_id,p.file_path FROM item_photos p JOIN v_items_overview v ON v.item_id=p.item_id'.$clause.' ORDER BY p.photo_id', $values) as $row) {
             $photos[(int) $row->photo_id] = $row->file_path;
             $owner[(int) $row->photo_id] = (int) $row->item_id;
         }
-        $indexed = $meta ? array_filter($photos, fn ($path, $id) => ($meta['entries'][(string) $id]['path'] ?? null) === $path, ARRAY_FILTER_USE_BOTH) : [];
+        $cloud = Workspace::isCloud();
+        $dbStore = $cloud ? new DbIndexStore : null;
+        $store = $cloud ? null : new IndexStore(VisualConfig::indexDir($provider->modelKey()));
+        $meta = $store ? $store->load($provider->modelKey()) : null;
+        $indexed = $dbStore
+            ? $dbStore->indexedIds($provider->modelKey(), $photos)
+            : ($meta ? array_filter($photos, fn ($path, $id) => ($meta['entries'][(string) $id]['path'] ?? null) === $path, ARRAY_FILTER_USE_BOTH) : []);
         if ($indexed === []) {
             return ['state' => 'empty_index', 'matches' => []];
         }
@@ -67,8 +72,9 @@ final class VisualSearch
             }
             throw new ContractError('Photo search is unavailable. You can still search by keyword.', 503, 'visual_unavailable', [], $headers);
         }
-        $candidates = (function () use ($store, $meta, $indexed, $owner) {
-            foreach ($store->vectors($meta, $indexed) as [$photo, $vector]) {
+        $candidates = (function () use ($dbStore, $store, $provider, $meta, $indexed, $owner) {
+            $source = $dbStore ? $dbStore->vectors($provider->modelKey(), $indexed) : $store->vectors($meta, $indexed);
+            foreach ($source as [$photo, $vector]) {
                 yield ['item_id' => $owner[$photo], 'photo_id' => $photo, 'vector' => $vector];
             }
         })();

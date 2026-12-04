@@ -1,0 +1,13 @@
+.git
+.github
+.phpunit.cache
+tests
+docs
+mock-data
+evidence
+state
+backups
+tools/*.py
+*.md
+.env
+.env.*

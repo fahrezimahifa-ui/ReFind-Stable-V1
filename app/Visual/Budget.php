@@ -2,6 +2,7 @@
 
 namespace App\Visual;
 
+use App\Support\CloudBucketStore;
 use App\Support\Workspace;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -104,6 +105,11 @@ final class Budget
 
     private function locked(callable $body): mixed
     {
+        if (Workspace::isCloud()) {
+            return CloudBucketStore::locked('visual_budget', function (array $state) use ($body): array {
+                return $body($state);
+            }, 86400);
+        }
         $dir = dirname($this->file);
         if (! is_dir($dir) && ! mkdir($dir, 0700, true) && ! is_dir($dir)) {
             throw new RuntimeException('Photo search budget unavailable.');

@@ -23,7 +23,12 @@ final class Workspace
     ];
 
     /** Synthetic, unaccepted development profiles, including the persistent demo (never the accepted academic ones). */
-    public const DEV_PROFILES = ['phase6-dev', 'phase7-dev', 'phase8-dev', 'demo'];
+    public const DEV_PROFILES = ['phase6-dev', 'phase7-dev', 'phase8-dev', 'demo', 'vercel'];
+
+    public static function isCloud(): bool
+    {
+        return getenv('REFIND_RUNTIME') === 'vercel';
+    }
 
     public static function isDev(): bool
     {
@@ -54,6 +59,34 @@ final class Workspace
     {
         if (self::$profile !== null) {
             return self::$profile;
+        }
+        if (self::isCloud()) {
+            $key = getenv('APP_KEY');
+            if (! is_string($key) || $key === '') {
+                throw new RuntimeException('APP_KEY required in vercel runtime.');
+            }
+            $storage = self::storage();
+            foreach (['framework/views', 'framework/cache/data', 'framework/sessions', 'logs', 'uploads', 'operations/staging', 'operations/manifests', 'app/private/refind/thumbs', 'app/private/refind/items', 'app/private/refind/evidence', 'app/private/refind/claims', 'app/private/refind/avatars', 'auth'] as $sub) {
+                $dir = $storage.'/'.$sub;
+                if (! is_dir($dir)) {
+                    @mkdir($dir, 0700, true);
+                }
+            }
+            $url = getenv('APP_URL') ?: (getenv('VERCEL_URL') ? 'https://'.getenv('VERCEL_URL') : 'https://localhost');
+
+            return self::$profile = [
+                'profile' => 'vercel',
+                'workspace_id' => 'vercel',
+                'host' => getenv('DB_HOST') ?: '',
+                'port' => (int) (getenv('DB_PORT') ?: 3306),
+                'database' => getenv('DB_DATABASE') ?: 'defaultdb',
+                'username' => getenv('DB_USERNAME') ?: '',
+                'password' => getenv('DB_PASSWORD') ?: '',
+                'cookie' => getenv('SESSION_COOKIE') ?: 'refind_session',
+                'url' => rtrim((string) $url, '/'),
+                'key' => $key,
+                'dummy_hash' => '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+            ];
         }
         $name = getenv('REFIND_PROFILE');
         if (! is_string($name) || ! isset(self::PROFILES[$name])) {
@@ -102,6 +135,24 @@ final class Workspace
     public static function assertPath(string $path): void
     {
         $normalized = self::norm($path);
+        if (self::isCloud()) {
+            $base = self::norm(self::storage());
+            if (($normalized !== $base && ! str_starts_with($normalized, $base.'/')) || preg_match('#(?:^|/)\.\.(?:/|$)#', $normalized)) {
+                throw new RuntimeException('Path escapes workspace.');
+            }
+            $cursor = $path;
+            while (self::norm($cursor) !== self::norm(dirname($cursor))) {
+                if (file_exists($cursor) && (is_link($cursor) || self::norm((string) realpath($cursor)) !== self::norm($cursor))) {
+                    throw new RuntimeException('Redirected workspace path refused.');
+                }
+                if (self::norm($cursor) === $base) {
+                    break;
+                }
+                $cursor = dirname($cursor);
+            }
+
+            return;
+        }
         $base = self::norm(self::ROOT);
         if ($normalized !== $base && ! str_starts_with($normalized, $base.'/')) {
             throw new RuntimeException('Path escapes workspace.');
@@ -119,6 +170,12 @@ final class Workspace
 
     public static function storage(): string
     {
+        if (self::isCloud()) {
+            $tmp = realpath(sys_get_temp_dir()) ?: sys_get_temp_dir();
+
+            return rtrim(str_replace('\\', '/', $tmp), '/').'/refind-storage';
+        }
+
         return self::ROOT.'/state/'.self::profile()['profile'];
     }
 
@@ -130,6 +187,13 @@ final class Workspace
     public static function assertDatabase(array $config): void
     {
         $p = self::profile();
+        if (self::isCloud()) {
+            if (! is_string($config['host'] ?? null) || $config['host'] === '' || ! is_string($config['database'] ?? null) || $config['database'] === '' || ! is_string($config['username'] ?? null) || $config['username'] === '' || ! empty($config['url']) || ! empty($config['read']) || ! empty($config['write'])) {
+                throw new RuntimeException('Database isolation check failed before connection.');
+            }
+
+            return;
+        }
         if (($config['host'] ?? '') !== '127.0.0.1' || (int) ($config['port'] ?? 0) !== 3307 || ($config['database'] ?? '') !== $p['database'] || ($config['username'] ?? '') !== $p['username'] || ! empty($config['url']) || ! empty($config['read']) || ! empty($config['write'])) {
             throw new RuntimeException('Database isolation check failed before connection.');
         }

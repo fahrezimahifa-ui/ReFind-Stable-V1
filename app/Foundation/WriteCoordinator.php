@@ -65,7 +65,9 @@ final class WriteCoordinator
                     throw new RuntimeException('Promoted media has no transactional reference.');
                 }
             }
-            $this->db->insert('INSERT INTO _write_operations(operation_id,manifest_sha256) VALUES(?,?)', [$operation->id, $operation->planHash()]);
+            if (! Workspace::isCloud()) {
+                $this->db->insert('INSERT INTO _write_operations(operation_id,manifest_sha256) VALUES(?,?)', [$operation->id, $operation->planHash()]);
+            }
             $this->db->assertPinned();
             $hit('before_commit');
             $operation->state('commit_started');
@@ -130,7 +132,9 @@ final class WriteCoordinator
         $this->db->statement('SET SESSION innodb_lock_wait_timeout=5');
         $this->db->beginTransaction();
         try {
-            $marker = $this->db->selectOne('SELECT manifest_sha256 FROM _write_operations WHERE operation_id=? FOR UPDATE', [$operation->id]);
+            $marker = Workspace::isCloud()
+                ? null
+                : $this->db->selectOne('SELECT manifest_sha256 FROM _write_operations WHERE operation_id=? FOR UPDATE', [$operation->id]);
             if ($marker && $marker->manifest_sha256 !== $operation->planHash()) {
                 throw new RuntimeException('Operation ledger checksum mismatch.');
             }
