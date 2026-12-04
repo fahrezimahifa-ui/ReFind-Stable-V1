@@ -231,11 +231,13 @@ def forms(browser):
     p.goto(BASE + '/report.html?type=found'); ready(p, 300)
     p.locator('#r-title').fill('Round1 expired draft'); p.locator('#r-description').fill('Typed before the session ended.')
     p.locator('#r-category').select_option('8'); p.locator('#r-location').select_option('40'); p.locator('#r-clue').fill('Private clue typed before expiry')
+    p.locator('#r-custody-desk').check(); p.locator('#r-custody-place').fill('Pos Security Lobi C')  # IS301 round: 'Where is it now?' is required
     s.ctx.clear_cookies(name=COOKIE); s.dialogs.clear()
     p.locator('#report-submit').click(); p.wait_for_url('**/login.html?return=*')
     check('the session redirect did not ask before leaving', 'beforeunload' not in s.dialogs, s.dialogs)
     s.login('student_b', '/report.html')
     check('the typed text is restored after signing in', p.locator('#r-title').input_value() == 'Round1 expired draft' and p.locator('#r-clue').input_value() == 'Private clue typed before expiry' and p.locator('#r-category').input_value() == '8', p.locator('#r-title').input_value())
+    check('the custody choice and desk are restored after signing in', p.locator('#r-custody-desk').is_checked() and p.locator('#r-custody-place').input_value() == 'Pos Security Lobi C', p.locator('#r-custody-place').input_value())
     expect(p.locator('#shell-feedback')).to_contain_text('add any photos again')
     s.close('forms', ignore=('status of 401',))
 
