@@ -198,7 +198,7 @@ $(async function(){
     syncItemNav(navOrigin);
     const shortBackTitle=t=>{const chars=Array.from(String(t||'').trim());return chars.length>36?chars.slice(0,35).join('').trimEnd()+'…':chars.join('');};
     function showPhoto(){const photo=item.photos[photoIndex],image=$('#gallery-image');if(photo&&image.attr('src')!==photo)U.fadeImage(image.off('load error'));image.attr({src:photo||'',alt:item.title}).prop('hidden',!photo);$('#gallery-empty').prop('hidden',!!photo);$('#gallery-open').prop('disabled',!photo);$('#gallery-thumbs button').attr('aria-pressed','false').eq(photoIndex).attr('aria-pressed','true');}
-    async function load(){clearPage();loading(true);try{const pre=takePrefetch('item');item=((pre&&await pre)||await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
+    async function load(){clearPage();loading(true);try{const pre=takePrefetch('item');item=((pre&&await pre)||await get('items.php',{id})).item;document.title=U.titleParts(item.title).display+' · ReFind';$('#item-title').text(U.titleParts(item.title).display).attr('title',item.title);$('#item-description').text(item.description);$('#item-category').text(item.category_name);$('#item-location').text(U.locationText(item));$('#item-event').text(U.eventDate(item));$('#item-location-label').text(item.item_type==='FOUND'?'Found at':'Last seen at');{const stored=U.custodyText(item);$('#item-custody-row').prop('hidden',item.item_type!=='FOUND'||item.status_code==='RESOLVED'||!('custody_status' in item));$('#item-custody').empty().append(stored?document.createTextNode(stored):$('<span>').addClass('value-empty').text('Not recorded yet'));}$('#item-event-label').text(item.item_type==='FOUND'?'Date found':'Date lost');$('#item-reporter').empty().append(shell.identity(item.reporter_name,item.reporter_avatar_url));$('#item-chips').empty().append(U.chips(item).children(),$('<span>').addClass('item-type').text(item.item_type==='FOUND'?'Found item':'Lost item'));
       $('#gallery-thumbs').empty();item.photos.forEach((photo,index)=>$('#gallery-thumbs').append($('<button>').attr({type:'button','aria-label':'Public photo '+(index+1),'aria-pressed':String(index===0)}).append($('<img>').attr({src:U.thumbUrl(photo,160),alt:'',width:60,height:60})).on('click',()=>{photoIndex=index;showPhoto();})));photoIndex=0;showPhoto();
       const claimsReadOnly=document.body.dataset.claimsReadOnly==='true',handoversUnavailable=document.body.dataset.handoversUnavailable==='true',staffReportsUnavailable=document.body.dataset.staffReportsUnavailable==='true';
       const isReporter=String(item.reporter_user_id)===String(app.state.user?.id);
@@ -308,7 +308,11 @@ $(async function(){
     }
     const publicUpload=enhanceUploadCap(new PhotoUpload('#public-upload',()=>4-keepPublic.length,busy),4,()=>keepPublic.length);
     const proofUpload=enhanceUploadCap(new PhotoUpload('#proof-upload',()=>2-keepProof.length,busy),2,()=>keepProof.length);
-    function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#found-no-clue-wrap').prop('hidden',lost);$('#r-clue').prop('required',lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
+    // SD-01 'Stored at': Found reports say where the item is now; once BM has received it, BM keeps it up to date.
+    const custodyOn=document.body.dataset.custody==='true',custodyLocked=Boolean(existing?.custody_received_at);
+    const custodyChoice=()=>$('input[name="r-custody"]:checked').val()||'';
+    function updateCustodyPlace(){$('#r-custody-place-wrap').prop('hidden',custodyChoice()!=='AT_OTHER_DESK');}
+    function updateReportMode(){const lost=type==='LOST';tabState('[data-report-type]','data-report-type',type);$('#found-no-clue-wrap').prop('hidden',lost);$('#custody-field').prop('hidden',lost||!custodyOn);$('#r-clue').prop('required',lost);$('#report-heading').text((existing?'Edit ':'Report a ')+(lost?'Lost':'Found')+' item');
       $('#report-intro').text(lost?'Describe the item and where you last saw it. Photos help others recognize it; ownership details stay private.':'Describe the item and where you found it. Photos help the owner recognize it; your private clue stays with Building Management.');$('#found-next').prop('hidden',lost||!!existing);$('#lost-next').prop('hidden',!lost||!!existing);if(existing)$('#report-type-note').removeClass('report-type-callout').text('The report type can’t be changed after a report is submitted.').prop('hidden',false);
       $('#r-location-label').text(lost?'Last seen campus area *':'Found campus area *');$('#r-date-label').text(lost?'Date lost *':'Date found *');
       $('#private-heading').text(lost?'4 · Ownership details for Building Management':'4 · Private clue for Building Management');
@@ -319,6 +323,8 @@ $(async function(){
       if(!existing)history.replaceState(null,'',app.base+'report.html?'+query({type:type.toLowerCase(),from:validId(from)?from:''}));}
     if(existing){$('#r-title').val(existing.title);$('#r-description').val(existing.description);$('#r-category').val(existing.category_id);$('#r-location').val(existing.location_id);$('#r-detail').val(existing.location_detail||'');$('#r-date').val(existing.event_date);$('#r-time').val(existing.event_time?existing.event_time.slice(0,5):'');$('#r-clue').val(existing.private_clue||'');$('#r-no-clue').prop('checked',type==='FOUND'&&!existing.private_clue&&!savedProof.length);$('#report-submit').text('Save report changes');$('[data-report-type]').prop('disabled',true);$('#report-cancel').attr('href',U.itemUrl(edit));
       if(!$('#r-category').val())$('[data-error="category_id"]').text('The previous category is no longer offered. Choose a current one.').prop('hidden',false);
+      if(existing.custody_status){$('input[name="r-custody"]').filter(function(){return this.value===existing.custody_status;}).prop('checked',true);$('#r-custody-place').val(existing.custody_status==='AT_OTHER_DESK'?existing.custody_location||'':'');}
+      if(custodyLocked){$('#custody-field input').prop('disabled',true);$('#r-custody-locked').prop('hidden',false);$('#r-custody-hint').prop('hidden',true);$('#r-custody-legend').text('Where is it now?');}
       existing.photos.forEach((photo,index)=>$('#saved-public').append($('<div>').addClass('upload-preview').append($('<img>').attr({src:U.thumbUrl(photo),alt:'Saved public photo '+(index+1)}),$('<button>').attr({type:'button','aria-label':'Remove saved public photo '+(index+1)}).text('Remove saved').on('click',function(){keepPublic=keepPublic.filter(id=>id!==String(existing.photo_ids[index]));$(this).parent().remove();}))));
       function renderSavedProof(){
         const list=$('#saved-proof-list').empty();
@@ -364,6 +370,7 @@ $(async function(){
       updateReportMode();
       autosave.syncKey(reportDraftKey());
     });
+    $('input[name="r-custody"]').on('change',updateCustodyPlace);updateCustodyPlace();
     $('#r-clue').on('input',()=>{if($('#r-clue').val().trim())$('#r-no-clue').prop('checked',false);});
     $('#r-no-clue').on('change',()=>{if($('#r-no-clue').prop('checked')&&!$('#r-clue').val().trim()){$('[data-error="clue"]').prop('hidden',true);$('#r-clue').removeAttr('aria-invalid');}});
     updateReportMode();
@@ -373,7 +380,7 @@ $(async function(){
     const draft=U.takeDraft('report');if(draft){U.applyDraft(draft);U.notify('Your session ended, so we kept what you typed. Photos can’t be kept, so add any photos again.');}
     const autosave=U.autosaveForm('#report-form',reportDraftKey,{skipRestore:!!draft,onClear:()=>guard.reset()});
     U.onSessionExpired(()=>{autosave.clear();U.saveDraft('report','#report-form');});
-    const fields={title:'#r-title',description:'#r-description',category_id:'#r-category',location_id:'#r-location',date:'#r-date',clue:'#r-clue',time:'#r-time',location_detail:'#r-detail',photos:'#r-photos',ownershipPhotos:'#r-proof'};
+    const fields={title:'#r-title',description:'#r-description',category_id:'#r-category',location_id:'#r-location',date:'#r-date',clue:'#r-clue',time:'#r-time',location_detail:'#r-detail',photos:'#r-photos',ownershipPhotos:'#r-proof',custody:'#r-custody-finder',custody_location:'#r-custody-place'};
     function fieldError(key,message){$('[data-error="'+key+'"]').text(message).prop('hidden',false);$(fields[key]).attr('aria-invalid','true');U.linkError(fields[key],key);}
     function validateReport(){
       U.clearErrors();
@@ -401,6 +408,10 @@ $(async function(){
       if(!locVal)fail('location_id',missingMessages.location_id,true);
       if(!dateVal)fail('date',missingMessages.date,true);
       else if(dateVal>refs.campus_today)fail('date',type==='FOUND'?'Date found cannot be in the future.':'Date lost cannot be in the future.');
+      if(type==='FOUND'&&custodyOn&&!custodyLocked){
+        if(!custodyChoice())fail('custody','Choose where the item is now.',true);
+        else if(custodyChoice()==='AT_OTHER_DESK'&&Array.from($('#r-custody-place').val().trim()).length<3)fail('custody_location','Name the desk or post, for example Pos Security Lobi C.',true);
+      }
       if(type==='LOST'){
         if(!clueVal)fail('clue',missingMessages.clue,true);
         else if(Array.from(clueVal).length<8)fail('clue','Give at least 8 characters so Building Management can verify the owner.');
@@ -436,6 +447,7 @@ $(async function(){
       };
       Object.entries(values).forEach(([key,value])=>form.append(key,value));
       if(type==='FOUND'&&$('#r-no-clue').prop('checked')&&!$('#r-clue').val().trim())form.append('no_hidden_mark','1');
+      if(type==='FOUND'&&custodyOn&&!custodyLocked&&custodyChoice()){form.append('custody',custodyChoice());form.append('custody_location',custodyChoice()==='AT_OTHER_DESK'?$('#r-custody-place').val().trim():'');}
       publicUpload.append(form,'photos');
       proofUpload.append(form,'ownershipPhotos');
       return form;
@@ -549,7 +561,7 @@ $(async function(){
         }
       };
     })();
-    if(own){$('#claim-heading').text('Update your claim');$('#c-answer').val(own.ownership_answer);$('#c-lost').val(lost.some(r=>r.item_id===own.related_lost_item_id)?own.related_lost_item_id:'');
+    if(own){$('#claim-heading').text('Update your claim');{const parts=U.claimAnswer(own.ownership_answer);$('#c-when').val(parts?parts.when:'');$('#c-where').val(parts?parts.where:'');$('#c-answer').val(parts?parts.marks:own.ownership_answer);}$('#c-lost').val(lost.some(r=>r.item_id===own.related_lost_item_id)?own.related_lost_item_id:'');
       const asked=own.claim_status==='WITHDRAWN'?'You withdrew this claim earlier. Check the details and send it again.':own.review_note||'Add more identifying detail before submitting again.';
       $('#claim-review-note').empty().append($('<strong>').text(own.claim_status==='WITHDRAWN'?'Withdrawn claim':'Building Management asked:'),$('<p>').text(asked)).prop('hidden',false);
       $('#saved-claim-count').text(U.plural(kept.length,'private photo')+' already saved.').prop('hidden',!kept.length);$('#saved-claim-choice').prop('hidden',!kept.length);if(kept.length)$('#claim-upload').closest('details').prop('open',true);
@@ -562,16 +574,21 @@ $(async function(){
       event.preventDefault();
       if(sending||upload.busy)return;
       U.clearErrors();
-      const answer=$('#c-answer').val().trim();
-      if(!answer||Array.from(answer).length<8){
-        const blank=!answer;
-        $('[data-error="answer"]').text(blank?'Enter ownership details to prove the item is yours.':'Provide at least 8 characters of identifying detail.').prop('hidden',false);
-        $('#c-answer').attr('aria-invalid','true');
-        U.linkError('#c-answer','answer');
-        $('#form-feedback').removeClass('success').attr('role','alert').text(blank?'Please fix 1 required field highlighted below.':'Please fix 1 field highlighted below.').prop('hidden',false);
-        U.revealField('#c-answer');
+      // Building Management's three desk questions, in visual order; every invalid field is linked and counted.
+      const when=$('#c-when').val().trim(),where=$('#c-where').val().trim(),marks=$('#c-answer').val().trim();
+      const problems=[];
+      if(!when)problems.push(['when','#c-when','Say when you lost it, or write "Not sure".',true]);
+      if(!where)problems.push(['where','#c-where','Say where you lost it, or write "Not sure".',true]);
+      if(!marks)problems.push(['answer','#c-answer','Describe a mark or detail only the owner would know.',true]);
+      else if(Array.from(marks).length<8)problems.push(['answer','#c-answer','Provide at least 8 characters of identifying detail.',false]);
+      if(problems.length){
+        problems.forEach(([key,selector,message])=>{$('[data-error="'+key+'"]').text(message).prop('hidden',false);$(selector).attr('aria-invalid','true');U.linkError(selector,key);});
+        const allMissing=problems.every(p=>p[3]);
+        $('#form-feedback').removeClass('success').attr('role','alert').text('Please fix '+U.plural(problems.length,allMissing?'required field':'field')+' highlighted below.').prop('hidden',false);
+        U.revealField(problems[0][1]);
         return;
       }
+      const answer=U.composeClaimAnswer(when,where,marks);
       const form=new FormData();
       const values={
         action:own?'resubmit':'submit',
@@ -588,14 +605,14 @@ $(async function(){
       try{
         const result=await app.request('claims.php',form);
         U.flash(own?'Claim resubmitted for review. You will get a notification when Building Management decides.':'Claim submitted. You will get a notification when Building Management decides.');
-        const destination=U.claimDetailUrl(result.id);  // Round 4: a submitted claim opens its detail page
+        const destination=app.base+'my-reports.html?tab=claims&claim='+encodeURIComponent(result.id);  // Usability test (8 Dec): land on Claims with the new claim highlighted; its own page is one tap away
         autosave.clear();
         guard.release();
         window.ReFindTheme?.rememberPageEntry?.(destination);
         location.replace(destination);
       }catch(e){
         $('#claim-fields').prop('disabled',false);
-        await U.formError(e,{answer:'#c-answer',lostItemId:'#c-lost',ownershipPhotos:'#c-proof'});
+        await U.formError(e,{answer:'#c-answer',when:'#c-when',where:'#c-where',lostItemId:'#c-lost',ownershipPhotos:'#c-proof'});
       }finally{
         sending=false;
         $('#claim-fields').prop('disabled',false);
@@ -730,7 +747,7 @@ $(async function(){
         item?U.navAction(view.returned?'View returned item':'View item',U.itemUrl(claim.item_id)):null));
       const photos=Number(claim.ownership_photo_count);
       const answer=panel('claim-answer-panel','Your answer').append(
-        claim.ownership_answer?$('<p>').addClass('claim-answer').text(claim.ownership_answer):$('<p>').addClass('value-empty').text('No answer recorded.'),
+        claim.ownership_answer?(U.claimAnswerList(claim.ownership_answer)||$('<p>').addClass('claim-answer').text(claim.ownership_answer)):$('<p>').addClass('value-empty').text('No answer recorded.'),
         $('<p>').addClass('claim-photo-count').toggleClass('value-empty',!photos).text(photos?U.plural(photos,'private photo')+' shared with Building Management.':'No private photos shared.'));
       const approvedClaim=claim.claim_status==='APPROVED';
       let reviewNote=String(claim.review_note||'').trim();

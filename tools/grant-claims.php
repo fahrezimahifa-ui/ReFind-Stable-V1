@@ -13,8 +13,8 @@ require __DIR__.'/academic-bootstrap.php';
 
 // 'demo' is the persistent localhost demo profile (synthetic schema refind_laravel_demo); academic profiles stay excluded.
 const ACTIVATION = ['student' => ['phase6-dev', 'phase7-dev', 'phase8-dev', 'demo'], 'review' => ['phase6-dev', 'phase7-dev', 'phase8-dev', 'demo'], 'approval' => ['phase6-dev', 'phase7-dev', 'phase8-dev', 'demo'], 'pickup' => ['phase7-dev', 'phase8-dev', 'demo'],
-    'status' => ['phase8-dev', 'demo'], 'notifications' => ['phase8-dev', 'demo'], 'account' => ['phase8-dev', 'demo'], 'registration' => ['phase8-dev', 'demo']];
-const ORDER = ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration'];
+    'status' => ['phase8-dev', 'demo'], 'notifications' => ['phase8-dev', 'demo'], 'account' => ['phase8-dev', 'demo'], 'registration' => ['phase8-dev', 'demo'], 'custody' => ['phase8-dev', 'demo']];
+const ORDER = ['student', 'review', 'approval', 'pickup', 'status', 'notifications', 'account', 'registration', 'custody'];
 const STAGES = [
     'student' => [
         ['claims', 'INSERT', 'item_id,related_lost_item_id,claimant_user_id,ownership_answer'],
@@ -41,6 +41,11 @@ const STAGES = [
     'notifications' => [['notifications', 'UPDATE', 'is_read']],
     'account' => [['users', 'UPDATE', 'full_name,password_hash,avatar_path']],
     'registration' => [['users', 'INSERT', 'full_name,email,password_hash,role,is_active,student_id,avatar_path']],
+    // SD-01 custody UI (IS301 'Stored at', 4 Dec 2026): the finder records where a Found item is now; BM records desk intake and the storage spot.
+    'custody' => [
+        ['items', 'INSERT', 'custody_status,custody_location'],
+        ['items', 'UPDATE', 'custody_status,custody_location,custody_received_at,custody_received_by_user_id'],
+    ],
 ];
 
 function grant_map(PDO $pdo, string $grantee, string $db): array

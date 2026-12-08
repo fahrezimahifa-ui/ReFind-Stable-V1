@@ -11,9 +11,24 @@ $(async function () {
   let request = 0, detailRequest = 0, countRequest = 0, countsLoaded = false, saving = false, operation = null, refs, trigger = null, timer;
   let photo = null, photoData = null, reportType = ''; // Reports-tab photo search (round 5) & type filter (UX-31)
   const drafts = new Map();
-  const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel pickup schedule', complete:'Confirm item returned', release:'Release pickup'};
+  const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel pickup schedule', complete:'Confirm item returned', release:'Release pickup', custody:'Update where it is now'};
   const done = {approved:'Claim approved.', rejected:'Claim rejected.', need_more_info:'More information requested from the claimant.', status:'Report status updated.', schedule:'Pickup scheduled.', reschedule:'Pickup rescheduled.', cancel_schedule:'Appointment cancelled. Ownership stays approved.', complete:'Item return confirmed.', release:'Pickup released. The report and any linked Lost report are available again.'};
+  done.custody = 'Saved where the item is now.';
   const titles = {claims:'Review Queue', reports:'Report review', handover:'Pickups'};
+  // SD-01 'Stored at' (IS301 research): BM records where a Found item is now; owners see it on the item.
+  const custodyOn = document.body.dataset.custody === 'true' && Boolean(document.querySelector('#operation-custody-fields'));
+  const custodyChoice = () => $('input[name="operation-custody"]:checked').val() || '';
+  function updateCustodyPlace() {
+    const choice = custodyChoice();
+    $('#operation-custody-place-wrap').prop('hidden', !['AT_OTHER_DESK','AT_BM_DESK'].includes(choice));
+    $('#operation-custody-place-label').text(choice === 'AT_OTHER_DESK' ? 'Desk or post *' : 'Storage spot · optional');
+    $('#operation-custody-place').attr('placeholder', choice === 'AT_OTHER_DESK' ? 'For example Pos Security Lobi C' : 'For example Glass cabinet, shelf 2');
+  }
+  function custodyValue(record) {
+    const text = U.custodyText(record), note = U.custodyNote(record);
+    return $('<span>').addClass('custody-value').append(text ? document.createTextNode(text) : placeholder('Not recorded yet'), note ? $('<span>').addClass('custody-note').text(note) : null);
+  }
+  const showsCustody = record => record.item_type === 'FOUND' && record.status_code !== 'RESOLVED' && 'custody_status' in record;
   const terminalStatuses = ['RESOLVED','UNCLAIMED_CLOSED'];
   const get = (endpoint, query = {}) => app.request(endpoint + '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== '' && v !== null && v !== undefined)));
   const mobile = () => innerWidth < 1100;
@@ -226,9 +241,9 @@ $(async function () {
     // Three purposeful groups: who claims it, which item (details, every public photo, then its description), and the
     // ownership evidence side by side (the claimant's photos sit with their answer, opposite the finder's private clue).
     box.append(group('Claimant', meta([['Name',shell.identity(claim.claimant_name,claim.claimant_avatar_url)],['Email',claim.claimant_email],['Student ID',claim.claimant_student_id],['Submitted',U.date(claim.created_at,true)],...(claim.resubmitted_at ? [['Resubmitted',U.date(claim.resubmitted_at,true)]] : [])])));
-    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],['Reported by (Finder)',reporterContact(claim.item)],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
+    box.append(group('Item', meta([['Found at',U.locationText(claim.item)],...(showsCustody(claim.item) ? [['Where it is now',custodyValue(claim.item)]] : []),['Reported by (Finder)',reporterContact(claim.item)],['Linked Lost report',claim.lost ? U.titleParts(claim.lost.title).display : placeholder('None linked')]]), evidence(claim.item.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', claim.item.description, 'bm-claim-description')));
     box.append(group('Ownership evidence', claim.previous_request ? field('Your previous request · ' + U.date(claim.previous_request.at,true), claim.previous_request.note, 'bm-outcome') : null,
-      $('<div>').addClass('bm-compare').append(block('Claimant answer',claim.ownership_answer).append(evidence(claim.ownership_photos,"Claimant's private photos")), block("Finder's private clue",claim.item.verification_clue,true).append(claim.item.ownership_photos?.length?evidence(claim.item.ownership_photos,"Finder's private photos"):null))));
+      $('<div>').addClass('bm-compare').append((U.claimAnswer(claim.ownership_answer) ? $('<div>').addClass('bm-block').append($('<h3>').text('Claimant answers'), U.claimAnswerList(claim.ownership_answer)) : block('Claimant answer',claim.ownership_answer)).append(evidence(claim.ownership_photos,"Claimant's private photos")), block("Finder's private clue",claim.item.verification_clue,true).append(claim.item.ownership_photos?.length?evidence(claim.item.ownership_photos,"Finder's private photos"):null))));
     if (claim.lost) box.append($('<section>').addClass('bm-audit').append(block("Lost owner's ownership details",claim.lost.verification_clue,true).append(evidence(claim.lost.ownership_photos,"Lost owner's private photos")), U.navAction('Open linked report',U.itemUrl(claim.lost.item_id))));
     if (claim.review_note) box.append(field('Review note' + (claim.reviewed_at ? ' · ' + U.date(claim.reviewed_at,true) : ''), claim.review_note, 'bm-outcome'));
     if (claim.approval_blocked) box.append($('<p>').addClass('bm-locked-note').text(claim.approval_blocked));
@@ -268,7 +283,7 @@ $(async function () {
   function reportDetail(report) {
     // Two groups: the public report, then what only Building Management sees.
     const box = $('<article>').attr('data-detail-report-id',report.item_id).append(recordHeading(report.title,U.chips(report)),
-      group(null, meta([['Type',report.item_type === 'LOST' ? 'Lost' : 'Found'],[report.item_type === 'LOST' ? 'Last seen at' : 'Found at',U.locationText(report)],[report.item_type === 'LOST' ? 'Date lost' : 'Date found',U.eventDate(report)],['Reporter',reporterContact(report)]]), evidence(report.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', report.description)),
+      group(null, meta([['Type',report.item_type === 'LOST' ? 'Lost' : 'Found'],[report.item_type === 'LOST' ? 'Last seen at' : 'Found at',U.locationText(report)],[report.item_type === 'LOST' ? 'Date lost' : 'Date found',U.eventDate(report)],['Reporter',reporterContact(report)],...(showsCustody(report) ? [['Where it is now',custodyValue(report).append(custodyOn ? actionButton('custody',{kind:'report',id:report.item_id,revision:report.revision,record:report},'text-button custody-update') : null)]] : [])]), evidence(report.photos,'Public photos',U.thumbUrl,'No public photo provided.'), field('Public description', report.description)),
       group(null, block(report.item_type === 'LOST' ? 'Ownership details' : 'Private clue',report.verification_clue,true).append(evidence(report.ownership_photos,'Private photos'))));
     const actions = $('<div>').addClass('bm-detail-actions');
     if (report.allowed_statuses.length) actions.append(actionButton('status',{kind:'report',id:report.item_id,revision:report.revision,record:report}));
@@ -476,6 +491,14 @@ $(async function () {
     $('#operation-note-label').text(snapshot.kind === 'handover' ? (noteRequired ? 'Reason (8–250 characters) *' : 'Pickup note · optional (max 250 characters)') : 'Review note (8–500 characters) *');
     $('#operation-note-hint').text(snapshot.kind === 'claim' ? 'The claimant receives this note. It does not appear in public history.' : snapshot.kind === 'report' ? 'The reporter receives this note. It does not appear in public history.' : 'The claimant sees this note in their pickup updates.');
     $('#operation-status-field').prop('hidden',action !== 'status');
+    $('#operation-custody-fields').prop('hidden',action !== 'custody');
+    $('#operation-note-field').prop('hidden',action === 'custody');
+    if (action === 'custody') {
+      const choice = draft?.custody ?? record.custody_status ?? '';
+      $('input[name="operation-custody"]').prop('checked',false).filter(function () { return this.value === choice; }).prop('checked',true);
+      $('#operation-custody-place').val(draft?.custodyPlace ?? (record.custody_status === 'WITH_FINDER' ? '' : record.custody_location || ''));
+      updateCustodyPlace();
+    }
     $('#operation-schedule-fields').prop('hidden',!['schedule','reschedule'].includes(action));
     if (action === 'status') {
       const select = $('#operation-status').empty().append($('<option>').val('').text('Choose next status'));
@@ -502,6 +525,8 @@ $(async function () {
       intro = 'The pickup schedule will be cancelled. Ownership stays approved and the pickup can be scheduled again.';
     } else if (action === 'rejected') {
       intro = 'A rejection is final: the claimant cannot claim this item again.';
+    } else if (action === 'custody') {
+      intro = 'Owners see this on the item.';
     }
     $('#operation-intro').text(intro);
     $('#operation-confirm-label').text(action === 'complete' ? 'I confirm this item was physically returned to the verified claimant.' : action === 'status' ? 'I understand this status is final and the report becomes read-only.' : 'I reviewed this record and confirm the decision.');
@@ -510,14 +535,15 @@ $(async function () {
     if (action === 'status') updateStatusConfirm();
     operation.initial = operationValues();
     document.querySelector('#operation-dialog').showModal();
-    $('#operation-note').trigger('focus');
+    if (action === 'custody') ($('input[name="operation-custody"]:checked')[0] ? $('input[name="operation-custody"]:checked') : $('#operation-custody-finder')).trigger('focus');
+    else $('#operation-note').trigger('focus');
   }
   // Leaving the page with an open, changed decision dialog asks first; a deliberate redirect sets `leaving`.
-  const operationValues = () => JSON.stringify([$('#operation-note').val(), $('#operation-location').val(), $('#operation-date').val(), $('#operation-status').val()]);
+  const operationValues = () => JSON.stringify([$('#operation-note').val(), $('#operation-location').val(), $('#operation-date').val(), $('#operation-status').val(), custodyChoice(), $('#operation-custody-place').val()]);
   let leaving = false;
   addEventListener('beforeunload', event => { if (!leaving && operation && document.querySelector('#operation-dialog')?.open && operationValues() !== operation.initial) { event.preventDefault(); event.returnValue = ''; } });
   function sessionEnded() { leaving = true; if (operation) U.saveDraft('bm-operation', '#operation-form', {kind: operation.kind, id: operation.id, action: operation.action}); location.replace(app.loginUrl()); }
-  function rememberDraft() { if (operation) drafts.set(draftKey(operation),{note:$('#operation-note').val(),location:$('#operation-location').val(),date:$('#operation-date').val(),status:$('#operation-status').val()}); }
+  function rememberDraft() { if (operation) drafts.set(draftKey(operation),{note:$('#operation-note').val(),location:$('#operation-location').val(),date:$('#operation-date').val(),status:$('#operation-status').val(),custody:custodyChoice(),custodyPlace:$('#operation-custody-place').val()}); }
   function showQueue() {
     setView('queue'); const previous = selected; selected = null; current = null; pinned = false; ++detailRequest; syncUrl();
     $('#bm-selection-note').prop('hidden',true);
@@ -531,6 +557,7 @@ $(async function () {
     if (history.state?.bmDetail && id) { selected = id; setView('detail'); loadDetail(true); } else showQueue();
   });
   $('#operation-status').on('change', updateStatusConfirm);
+  $('input[name="operation-custody"]').on('change', updateCustodyPlace);
   $('#operation-date').on('input change', updateDatePreview);
   $('#operation-confirm').on('change',function () { $('#operation-submit').prop('disabled',saving || !this.checked); });
   $('[data-close-operation]').on('click',() => { if (!saving) { rememberDraft(); document.querySelector('#operation-dialog').close(); } });
@@ -542,6 +569,11 @@ $(async function () {
   function inlineError(key, message, selector) { $('[data-bm-error="' + key + '"]').text(message).prop('hidden',false); if (selector) $(selector).trigger('focus'); }
   function validateOperation(note) {
     const action = operation.action;
+    if (action === 'custody') {
+      if (!custodyChoice()) { inlineError('custody','Choose where the item is now.','#operation-custody-finder'); return false; }
+      if (custodyChoice() === 'AT_OTHER_DESK' && Array.from($('#operation-custody-place').val().trim()).length < 3) { inlineError('custody_location','Name the desk or post, for example Pos Security Lobi C.','#operation-custody-place'); return false; }
+      return true;
+    }
     const required = operation.kind !== 'handover' || ['reschedule','cancel_schedule','release'].includes(action);
     if (required && Array.from(note).length < 8) {
       inlineError('note','Provide at least 8 characters.','#operation-note');
@@ -579,6 +611,7 @@ $(async function () {
   function buildOperationRequest(note) {
     const action = operation.action;
     // Every BM mutation carries the displayed revision; a failed request is never replayed automatically.
+    if (action === 'custody') return {endpoint:'staff.php',values:{action:'custody',id:operation.id,revision:operation.revision,custody:custodyChoice(),custody_location:custodyChoice() === 'WITH_FINDER' ? '' : $('#operation-custody-place').val().trim()}};
     const values = {id:operation.id,revision:operation.revision,note,confirm:'1'};
     let endpoint = 'staff.php';
     if (operation.kind === 'claim') {

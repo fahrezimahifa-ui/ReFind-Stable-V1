@@ -2,6 +2,7 @@
 
 Usage:
     python -B tools/cloud-seed.py --host <host> --port <port> --user <user> --database <db> [--ssl-ca <ca.pem>] --all
+    python -B tools/cloud-seed.py ... --apply-update database/updates/<file>.sql   one idempotent data update on an existing database
 Requires MYSQL_PWD in env for database actions and BLOB_READ_WRITE_TOKEN in env for Blob uploads.
 """
 import argparse
@@ -142,10 +143,11 @@ def main():
     parser.add_argument('--seed-blob', action='store_true')
     parser.add_argument('--seed-embeddings', action='store_true')
     parser.add_argument('--all', action='store_true')
+    parser.add_argument('--apply-update', default='', help='an idempotent SQL file under database/updates/')
     args = parser.parse_args()
-    if not (args.all or args.seed_db or args.seed_blob or args.seed_embeddings):
-        parser.error('Specify at least one of --seed-db, --seed-blob, --seed-embeddings, or --all')
-    if (args.all or args.seed_db or args.seed_embeddings) and (not args.host or not args.user):
+    if not (args.all or args.seed_db or args.seed_blob or args.seed_embeddings or args.apply_update):
+        parser.error('Specify at least one of --seed-db, --seed-blob, --seed-embeddings, --apply-update, or --all')
+    if (args.all or args.seed_db or args.seed_embeddings or args.apply_update) and (not args.host or not args.user):
         parser.error('--host and --user (or DB_HOST / DB_USERNAME) are required for database operations')
     if args.all or args.seed_db:
         seed_db(args, args.mysql_bin)
@@ -153,6 +155,11 @@ def main():
         seed_blob(args)
     if args.all or args.seed_embeddings:
         seed_embeddings(args, args.mysql_bin)
+    if args.apply_update:
+        update = (ROOT / args.apply_update).resolve()
+        if update.parent != ROOT / 'database/updates' or update.suffix != '.sql' or not update.is_file():
+            parser.error('--apply-update takes an existing .sql file in database/updates/')
+        run_sql_file(args, args.mysql_bin, update)
 
 
 if __name__ == '__main__':

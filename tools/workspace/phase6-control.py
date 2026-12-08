@@ -20,7 +20,7 @@ DEV_PROFILES = {
     # Persistent localhost demo (synthetic data, all stages). Its data survives stop/start; nothing here reseeds it.
     'demo': {'app': 'laravel-demo', 'ports': (8030, 8031), 'records': 'demo-processes.json', 'database': 'refind_laravel_demo', 'username': 'refind_demo_app', 'cookie': 'refind_laravel_demo'},
 }
-STAGES = {'phase6-dev': 'student,review,approval', 'phase7-dev': 'student,review,approval,pickup', 'phase8-dev': 'student,review,approval,pickup,status,notifications,account,registration', 'demo': 'student,review,approval,pickup,status,notifications,account,registration'}
+STAGES = {'phase6-dev': 'student,review,approval', 'phase7-dev': 'student,review,approval,pickup', 'phase8-dev': 'student,review,approval,pickup,status,notifications,account,registration,custody', 'demo': 'student,review,approval,pickup,status,notifications,account,registration,custody'}
 OWNER = ROOT / '.refind-laravel-owner.json'
 ACADEMIC = ROOT / 'state/academic-processes.json'  # shared 'db' record so the canonical launcher can still stop it
 POC = ROOT / 'state/processes.json'

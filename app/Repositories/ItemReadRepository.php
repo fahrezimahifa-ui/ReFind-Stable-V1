@@ -6,6 +6,7 @@ use App\Exceptions\ContractError;
 use App\Policies\ReportPolicy;
 use App\Services\AuthService;
 use App\Services\Search;
+use App\Support\ClaimStages;
 use App\Support\Contract;
 use Illuminate\Support\Facades\DB;
 
@@ -72,7 +73,7 @@ final class ItemReadRepository
     {
         $context = [];
         foreach ($records as $record) {
-            $context[(int) $record['item_id']] = ['photos' => [], 'match' => null, 'active_claim' => false, 'own_claim' => null, 'ownership_count' => 0];
+            $context[(int) $record['item_id']] = ['photos' => [], 'match' => null, 'active_claim' => false, 'own_claim' => null, 'ownership_count' => 0, 'custody' => null];
         }
         if (! $context) {
             return [];
@@ -84,6 +85,11 @@ final class ItemReadRepository
                 $context[(int) $photo['item_id']]['photos'][] = ['photo_id' => $photo['photo_id']];
             } else {
                 $context[(int) $photo['item_id']]['ownership_count']++;
+            }
+        }
+        if (ClaimStages::has('custody')) {
+            foreach ($this->rows("SELECT item_id,custody_status,custody_location,custody_received_at FROM items WHERE item_type='FOUND' AND item_id IN ($marks)", $ids) as $row) {
+                $context[(int) $row['item_id']]['custody'] = $row;
             }
         }
         foreach ($this->rows("SELECT lost_item_id,found_item_id FROM item_matches WHERE match_status='CONFIRMED' AND (lost_item_id IN ($marks) OR found_item_id IN ($marks)) ORDER BY match_id", array_merge($ids, $ids)) as $match) {
@@ -145,6 +151,13 @@ final class ItemReadRepository
         $record['can_report_found'] = $user['role'] === 'STUDENT' && ! $own && ! $match && $record['item_type'] === 'LOST' && $active;
         if ($own) {
             $record['ownership_photo_count'] = $context !== null ? $context[$id]['ownership_count'] : (int) $this->row("SELECT COUNT(*) AS n FROM item_photos WHERE item_id=? AND photo_kind='OWNERSHIP'", [$id])['n'];
+        }
+        if ($record['item_type'] === 'FOUND' && ClaimStages::has('custody')) {
+            // SD-01 'Stored at': where a Found item is now. NULL = not recorded; the receiving BM user never leaves the server.
+            $custody = $context !== null ? $context[$id]['custody'] : $this->row('SELECT custody_status,custody_location,custody_received_at FROM items WHERE item_id=?', [$id]);
+            $record['custody_status'] = $custody['custody_status'] ?? null;
+            $record['custody_location'] = $custody['custody_location'] ?? null;
+            $record['custody_received_at'] = $this->utcIso($custody['custody_received_at'] ?? null);
         }
         if (isset($record['created_at'])) {
             $record['created_at'] = $this->utcIso($record['created_at']);

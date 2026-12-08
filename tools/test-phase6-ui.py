@@ -81,15 +81,20 @@ with sync_playwright() as playwright:
         expect(link).to_have_text('I think this is mine'); link.click()
         student.wait_for_url(lambda u: urlparse(u).path == '/claim.html'); ready(student)
         expect(student.locator('#claim-form')).to_be_visible()
+        # IS301 round (4 Dec 2026): the claim asks Building Management's three desk questions.
+        student.locator('#c-when').fill('Yesterday, around 3 pm'); student.locator('#c-where').fill('Library, second floor')
         student.locator('#c-answer').fill('Blue backpack with a yellow keyring and a torn left strap.')
         student.locator('details.private-card summary').click()
         student.locator('#c-proof').set_input_files(photo_file())
         expect(student.locator('#claim-upload .upload-previews img')).to_have_count(1)
         expect(student.locator('#claim-submit')).to_be_enabled()
         student.locator('#claim-submit').click()
-        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html' and 'claim=' in u); ready(student)
+        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html' and 'tab=claims' in u and 'claim=' in u); ready(student)
         claim_id = urlparse(student.url).query.split('claim=')[1].split('&')[0]
-        detail = student.locator('#claim-detail')  # Stable round 4: a submitted claim opens its own page
+        # 8 Dec usability fix: a sent claim lands on My Activity > Claims, highlighted; its own page is one tap away.
+        expect(student.locator('.selected-claim[data-claim-id="' + claim_id + '"]')).to_be_visible()
+        student.goto(BASE + '/my-reports.html?claim=' + claim_id); ready(student)
+        detail = student.locator('#claim-detail')
         expect(detail).to_be_visible(); expect(detail).to_contain_text('1 private photo')
         expect(detail.locator('button', has_text='Withdraw claim')).to_be_visible()
         check('student submitted a claim with a private photo through the UI', True)
@@ -126,7 +131,9 @@ with sync_playwright() as playwright:
         expect(student.locator('#keep-claim-proof')).to_be_checked()
         student.locator('#c-answer').fill('Front pocket holds a green library card and a folded campus map.')
         student.locator('#claim-submit').click()
-        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html'); ready(student)
+        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html' and 'tab=claims' in u); ready(student)
+        expect(student.locator('.selected-claim[data-claim-id="' + claim_id + '"]')).to_be_visible()
+        student.goto(BASE + '/my-reports.html?claim=' + claim_id); ready(student)
         expect(student.locator('#claim-detail')).to_contain_text('1 private photo')
         check('student resubmitted on the same record keeping evidence', True)
         sctx.close()

@@ -71,6 +71,6 @@ final class PageController
         }
         $pageName = basename($def['page'], '.html');
 
-        return response()->view($pageName, ['BASE_PATH' => '/', 'USER_ROLE' => $u ? $u->role : '', 'CLAIMS_READ_ONLY' => ClaimStages::has('student') ? 'false' : 'true', 'BM_DECISIONS' => implode(' ', ClaimStages::decisions()), 'HANDOVERS_UNAVAILABLE' => ClaimStages::has('pickup') ? 'false' : 'true', 'STAFF_REPORTS_UNAVAILABLE' => ClaimStages::has('status') ? 'false' : 'true', 'NOTIFICATIONS_READ_ONLY' => ClaimStages::has('notifications') ? 'false' : 'true'] + $this->navData($r, $auth, $u, $pageName), 200, Contract::headers(false) + ['Speculation-Rules' => '"/speculation-rules.json"']);
+        return response()->view($pageName, ['BASE_PATH' => '/', 'USER_ROLE' => $u ? $u->role : '', 'CLAIMS_READ_ONLY' => ClaimStages::has('student') ? 'false' : 'true', 'BM_DECISIONS' => implode(' ', ClaimStages::decisions()), 'HANDOVERS_UNAVAILABLE' => ClaimStages::has('pickup') ? 'false' : 'true', 'STAFF_REPORTS_UNAVAILABLE' => ClaimStages::has('status') ? 'false' : 'true', 'NOTIFICATIONS_READ_ONLY' => ClaimStages::has('notifications') ? 'false' : 'true', 'CUSTODY' => ClaimStages::has('custody') ? 'true' : 'false'] + $this->navData($r, $auth, $u, $pageName), 200, Contract::headers(false) + ['Speculation-Rules' => '"/speculation-rules.json"']);
     }
 }
