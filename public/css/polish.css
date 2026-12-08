@@ -498,7 +498,8 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .tab-attention-dot[hidden]{display:none}
 @media(forced-colors:active){.tab-attention-dot{background:Highlight}}
 .empty-state .btn+.btn{margin-left:10px}
-@media(max-width:767px){.activity-tabs .tab-count{display:none}}
+/* Usability test (8 Dec): 3 of 12 missed their claim, so phones keep the Claims count; the other counts stay desktop only. */
+@media(max-width:767px){.activity-tabs .type-tab .tab-count:not([data-tab-count="claims"]){display:none}}
 /* My Activity claim cards: the title opens the item; actions line up along the bottom of each row. */
 .activity-card .activity-title-link{color:var(--ink);text-decoration:none}
 .activity-card .activity-title-link:hover{color:var(--primary-hover);text-decoration:underline}

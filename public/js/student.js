@@ -282,7 +282,9 @@ $(async function(){
     let existing=null;
     if(edit){try{existing=(await get('items.php',{id:edit,editable:'1'})).item;}catch(e){if(e.status===409||e.status===403){loading(false);$('#page-feedback').prop('hidden',true);$('<div>').attr('id','page-missing').append(U.empty('This report cannot be edited',e.status===409?'A claim or review is in progress, so the report is locked.':e.message,U.itemUrl(edit),'Back to report')).insertAfter('#page-feedback');document.body.dataset.ready='true';return;}throw e;}}
     let type=existing?.item_type||((params.get('type')||'').toUpperCase()==='FOUND'||validId(from)?'FOUND':'LOST'),sending=false;
-    U.fillSelect('#r-category',refs.categories,'Select category');U.fillSelect('#r-location',refs.locations,'Select campus area');
+    U.fillSelect('#r-category',refs.categories,'Select category');// Usability test (8 Dec): 5 of 12 finders looked for the library, which sits in Gedung B. The label names it; the area and matching stay the same.
+    const areaHints={'gedung-b':'Perpustakaan'};
+    U.fillSelect('#r-location',refs.locations.map(l=>areaHints[l.code]?{...l,name:l.name+' · '+areaHints[l.code]}:l),'Select campus area');
     $('#r-date').attr('max',refs.campus_today);$('#found-next').append(U.deskCard(refs.pickup_desk));
     $('#photo-search-report-hint').prop('hidden',!visualEnabled);
     let keepPublic=existing?(existing.photo_ids||[]).map(String):[],savedProof=existing?(existing.ownership_photo_ids||[]).map(String):[],keepProof=[...savedProof];
@@ -605,7 +607,7 @@ $(async function(){
       try{
         const result=await app.request('claims.php',form);
         U.flash(own?'Claim resubmitted for review. You will get a notification when Building Management decides.':'Claim submitted. You will get a notification when Building Management decides.');
-        const destination=U.claimDetailUrl(result.id);  // Round 4: a submitted claim opens its detail page
+        const destination=app.base+'my-reports.html?tab=claims&claim='+encodeURIComponent(result.id);  // Usability test (8 Dec): land on Claims with the new claim highlighted; its own page is one tap away
         autosave.clear();
         guard.release();
         window.ReFindTheme?.rememberPageEntry?.(destination);

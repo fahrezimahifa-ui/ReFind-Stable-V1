@@ -89,9 +89,12 @@ with sync_playwright() as playwright:
         expect(student.locator('#claim-upload .upload-previews img')).to_have_count(1)
         expect(student.locator('#claim-submit')).to_be_enabled()
         student.locator('#claim-submit').click()
-        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html' and 'claim=' in u); ready(student)
+        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html' and 'tab=claims' in u and 'claim=' in u); ready(student)
         claim_id = urlparse(student.url).query.split('claim=')[1].split('&')[0]
-        detail = student.locator('#claim-detail')  # Stable round 4: a submitted claim opens its own page
+        # 8 Dec usability fix: a sent claim lands on My Activity > Claims, highlighted; its own page is one tap away.
+        expect(student.locator('.selected-claim[data-claim-id="' + claim_id + '"]')).to_be_visible()
+        student.goto(BASE + '/my-reports.html?claim=' + claim_id); ready(student)
+        detail = student.locator('#claim-detail')
         expect(detail).to_be_visible(); expect(detail).to_contain_text('1 private photo')
         expect(detail.locator('button', has_text='Withdraw claim')).to_be_visible()
         check('student submitted a claim with a private photo through the UI', True)
@@ -128,7 +131,9 @@ with sync_playwright() as playwright:
         expect(student.locator('#keep-claim-proof')).to_be_checked()
         student.locator('#c-answer').fill('Front pocket holds a green library card and a folded campus map.')
         student.locator('#claim-submit').click()
-        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html'); ready(student)
+        student.wait_for_url(lambda u: urlparse(u).path == '/my-reports.html' and 'tab=claims' in u); ready(student)
+        expect(student.locator('.selected-claim[data-claim-id="' + claim_id + '"]')).to_be_visible()
+        student.goto(BASE + '/my-reports.html?claim=' + claim_id); ready(student)
         expect(student.locator('#claim-detail')).to_contain_text('1 private photo')
         check('student resubmitted on the same record keeping evidence', True)
         sctx.close()
