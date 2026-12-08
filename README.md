@@ -1,44 +1,127 @@
-# ReFind Phase 5 Checkpoint A — protected Student reporting
+# ReFind: campus Lost & Found (Laravel)
 
-Current branch: `migration/academic-b`, based on Milestone A `ac03a9dae33c5d03318ac357fdb0c31abcaffa75`.
+ReFind helps students at Universitas Multimedia Nusantara (UMN) report lost and found items, see where a found item is kept, and claim it. Building Management verifies each claim and arranges the pickup. It is a course project for IS556 Web Design and Development and IS301 User Experience. Every account, report and photo in this repository and on the demo is synthetic.
 
-Checkpoint A enables Laravel Student report CRUD and private uploads on synthetic academic-test only. Academic-dev remains read-only. Matching/history/notification effects, claims, BM decisions, pickup, account mutations and AI remain unavailable. This is not the academic demonstration release. Stop for review before Checkpoint B.
+- **Live demo:** <https://refind-stable.vercel.app> (synthetic data)
+- **Current release:** Stable 1.11.0, tag `refind-laravel-stable-1.11.0` (8 December 2026)
 
-## Review
+## Features
 
-Read `docs/PHASE5_CHECKPOINT_A_REPORT.md` and the sanitized receipts under `docs/verification/phase5-checkpoint-a`. The Phase 4 report and earlier failure reports remain historical.
-The original PoC report remains historical at `docs/POC_REPORT.md`; its branch, profiles, credentials and databases remain preserved.
+**Students**
+- Report a lost or found item with photos, campus area, place and time.
+- **Explore:** search, filters and photo search.
+- **Item page:** status timeline and a *Where it is now* row.
+- **Claim a found item** with three questions:
+  - when it was lost;
+  - where it was lost;
+  - marks only the owner would know.
 
-## Start only when needed
+  Optional private photos are visible to Building Management only.
+- **My Activity:** active reports, claims and closed reports. A sent claim opens the Claims tab with that claim highlighted.
+- History, notifications, profile, settings and self-registration.
 
-```powershell
-python -B C:\ReFind-Laravel\launchers\academic-control.py start --profile academic-dev
-python -B C:\ReFind-Laravel\launchers\academic-control.py status
-python -B C:\ReFind-Laravel\launchers\academic-control.py stop
+**Finders**
+- When reporting, they answer *Where is it now?*: still with them, left at a security post or desk (with its name), or handed to Building Management.
+- Cards then show *Stored at*.
+
+**Building Management**
+- **Review Queue › Claims:** the claimant's answers sit next to the finder's private clue. The decisions are approve, request more info, or reject.
+- **Reports:** manual status and *Update where it is now*, including desk intake.
+- **Pickups:** schedule, reschedule, cancel, mark returned, or release.
+
+**Matching**
+- Rule-based match suggestions score category, area, shared words and date (threshold 55).
+- A score is only a suggestion. Building Management makes every ownership decision.
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Server | PHP 8.5, Laravel 13 (routing, middleware, controllers, services, Blade, query builder, PHPUnit) |
+| Database | MariaDB 10.11 locally; MySQL 8.4 on the hosted demo |
+| Browser | HTML, CSS, jQuery 3 and Bootstrap 5. The pages and JSON contracts are the same as in the native PHP ReFind 1.0 |
+| Hosting | Vercel (FrankenPHP container from `Dockerfile.vercel`); private Vercel Blob for photos |
+| Photo search | Image embeddings (Gemini), stored per photo in `item_photo_embeddings` |
+
+## How a request flows
+
+```
+browser ── HTTPS + X-CSRF-Token ──> routes/web.php (*.html pages, /api/*.php)
+        ──> middleware: HTTP method, role, CSRF and Origin, security headers
+        ──> controller ──> service / repository (rules, validation, bound queries)
+        ──> WriteCoordinator (one transaction with row locks) ──> database
+photos: /api/photos.php, /api/avatar.php ──> MediaController ──> private storage (disk or Vercel Blob)
 ```
 
-Open <http://127.0.0.1:8013/login.html>. Synthetic development login values are stored privately in `C:\ReFind-Laravel\state\academic-dev\credentials.json`.
+## Repository layout
 
-Use the academic controller on this branch. Do not use the historical PoC controller or runners while serving the academic checkout. Only one release/profile set may use the shared portable MariaDB instance at a time; competing controllers refuse the occupied database port. Stop all owned processes before changing branches.
+| Path | Contents |
+|---|---|
+| `routes/web.php` | Page routes and the 20 API routes, each with its allowed methods and access rule |
+| `app/Http/Controllers`, `app/Http/Middleware` | 11 controllers; method, role, CSRF and security-header middleware |
+| `app/Services`, `app/Repositories` | Reports, matching, claims, review, pickups, accounts, notifications |
+| `app/Foundation` | Write coordinator (transactions and locks), upload staging and media journal |
+| `resources/views` | Blade views for every page |
+| `public/` | CSS, JavaScript and template images (the only folder served directly) |
+| `database/` | `core-schema.sql` (final schema), `seed-reference.sql`, `views.sql`, `updates/` for existing databases |
+| `tools/` | Workspace control, verification suites, schema and data tools, `cloud-seed.py` for the hosted demo |
+| `docs/` | Schema, CSRF contract, framework evidence, photo search, UI/UX records, release notes |
 
-Both 2 GiB available RAM and 5 GiB free disk are required. No gate was lowered. The controller uses loopback, at most two PHP servers and one owned database process. No XAMPP configuration, service installation, Docker or global PATH change is required.
+## Security
 
-## Profiles and write privileges
+- **Passwords:** stored with `password_hash()` (bcrypt). A password change invalidates older sessions.
+- **Sessions:** a 64-hex token rotated at login, with idle and absolute expiry. Cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS.
+- **CSRF:** a per-session token in `X-CSRF-Token` on every POST, plus an Origin check.
+- **Access control:** every API route carries an access rule, and the services check ownership of reports and claims.
+- **Queries:** every query uses bound parameters.
+- **Uploads:**
+  - type is checked from the file contents (JPEG, PNG or WebP), at most 250 KB and 1200 px;
+  - files are renamed at random and stored outside `public/`;
+  - they are served only after an authorization check.
+- **Login throttling:** 5 attempts per email and IP, and 30 per IP, in 15 minutes.
+- **Security headers:** Content-Security-Policy (self only), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`, and `no-store` for data.
 
-- `academic-dev`: `refind_laravel_b_dev`, independent keys/cookie/storage and SELECT-only application access.
-- `academic-test`: `refind_laravel_b_test`, separate keys/cookie/storage; approved column-scoped item/photo CRUD, synthetic `_foundation_probe` writes and append-only `_write_operations` INSERT. The report records the exact privilege matrix.
-- Other business mutations and all original PoC/native targets are refused.
+## Database
 
-Only the B synthetic test profile can execute report write units. For the protected CRUD demonstration, use `academic-control.py start --profile academic-test`, port 8014 and its private synthetic credentials file. No HTTP endpoint exposes fault injection, reconciliation or restoration tools.
+- **Final schema:** 16 application tables, 3 Laravel tables (`sessions`, `cache`, `cache_locks`) and 2 views, with 29 foreign keys.
+- **Fresh installs:** use `database/core-schema.sql`, `seed-reference.sql` and `views.sql`.
+- **Existing databases:**
+  - `tools/schema-final.php` moves one to the final schema;
+  - files in `database/updates/` add later reference data, such as `20261208-perpustakaan-area.sql`, applied with `tools/area-perpustakaan.php` or `tools/cloud-seed.py --apply-update`.
+- **Reference:** see [docs/FINAL_SCHEMA.md](docs/FINAL_SCHEMA.md).
 
-## Verify
+## Running and testing
 
-```powershell
-python -B C:\ReFind-Laravel\laravel\tools\verify-phase5.py --checkpoint crud
-```
+**Local development**
+- Uses the workspace tooling in `tools/workspace/`.
+- Needs a portable PHP and MariaDB runtime and per-profile settings. These are kept outside this repository and are not in Git.
 
-The verifier uses B fixtures, samples resources, compares protected state and always stops owned runtimes. It performs synthetic writes, deliberate B-only connection termination and B-test database/media restoration. Do not run simultaneous verification or maintenance commands. Failed test state and manifests are retained for review; failure does not trigger an automatic reset.
+**Checks**
+- **CI:** `python tools/ci-static-checks.py` checks syntax and asset provenance, and runs in GitHub Actions together with the unit tests.
+- **Full regression:** `python -B tools/verify-candidate.py --browser` runs on the disposable development profile. It covers PHPUnit, the HTTP and concurrency suites, the security probes, the photo-search suites, the browser suites, and an exact restore of the test data.
+- **Latest run:** 29/29 steps passed on 1.11.0.
 
-Private manifests are under `state/academic-test/operations/manifests`; snapshots are under `state/academic-test/snapshots`. Never copy these, credentials, session files or private media into Git. Reconciliation uses an explicit operation ID and the transaction ledger. Restoration is a separate CLI-only, quiescent-test operation and refuses web processes; review the report before using either tool.
+**Hosted demo**
+- Built from `Dockerfile.vercel` with `REFIND_RUNTIME=vercel`.
+- **Configuration** comes from environment variables:
+  - `APP_KEY`, `APP_URL`;
+  - `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSL_CA_PEM`;
+  - `BLOB_READ_WRITE_TOKEN`;
+  - `GEMINI_API_KEY`.
+- **Seeding:** `tools/cloud-seed.py` seeds the hosted database.
+- **Deploys:** merging into `main` redeploys the demo.
 
-Nothing is pushed or deployed. Milestone A is preserved on `migration/laravel13`; starting that release requires its original source checkout and launcher instructions. Native ReFind and persistent QA remain independent.
+## Releases
+
+| Version | Date | Highlights |
+|---|---|---|
+| 1.0.0 | 21 Nov 2026 | Every endpoint of the native PHP ReFind moved to Laravel 13, keeping its URLs and JSON contracts |
+| 1.4.0 | 27 Nov 2026 | Photo search |
+| 1.5.0 | 28 Nov 2026 | Final database: custody, claim history, tables for serverless hosting |
+| 1.9.0 | 4 Dec 2026 | UI refinements; hosted on Vercel |
+| 1.10.0 | 4 Dec 2026 | *Stored at* and the three-question claim (IS301 research) |
+| 1.11.0 | 8 Dec 2026 | Usability-test fixes: Perpustakaan as its own campus area, land on Claims after sending, claim marks hint, Claims count on phones |
+
+## Licence
+
+A course project by Kelompok 5 (IS556) and Kelompok 3 (IS301), Universitas Multimedia Nusantara. `composer.json` marks it proprietary. All rights reserved.
