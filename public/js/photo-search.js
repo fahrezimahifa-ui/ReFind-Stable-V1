@@ -4,10 +4,10 @@
 // 250 KB, which also drops EXIF), up to 3 photos sit in a chip under the search row, and every change re-runs the
 // search. Photos stay in this tab's memory only; the server compares them and discards them.
 window.PhotoSearch=class{
-  constructor({field,after,container,endpoint,fields=()=>({}),toggle=null,onStart=()=>{},onResults=()=>{},onError=()=>{},onClear=()=>{}}){
-    Object.assign(this,{endpoint,fields,onStart,onResults,onError,onClear});
+  constructor({field,after,container,endpoint,fields=()=>({}),toggle=null,onPrepare=null,onStart=()=>{},onResults=()=>{},onError=()=>{},onClear=()=>{}}){
+    Object.assign(this,{endpoint,fields,onPrepare,onStart,onResults,onError,onClear});
     // toggle: {label, options:[[value,text],...], value}: a small switch in the pill; changing it searches again.
-    this.toggle=toggle;this.toggleValue=toggle?toggle.value:null;
+    this.toggle=toggle;this.toggleValue=toggle?toggle.value:null;this.toggleVisible=Boolean(toggle);
     this.files=[];this.sequence=0;this.busy=false;this.sayTimer=0;this.resultState=null;
     const camera='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8c.3-.4.7-.7 1.2-.7h3c.5 0 .9.3 1.2.7L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.25" stroke="currentColor" stroke-width="1.75"/></svg>';
     this.field=$(field).addClass('photo-search-field');
@@ -29,6 +29,7 @@ window.PhotoSearch=class{
   active(){return this.files.length>0;}
   // Shown only where photo search applies (e.g. BM's Reports tab); hiding it ends photo mode without callbacks.
   setAvailable(on){this.button.prop('hidden',!on);if(!on){this.clearError();if(this.files.length)this.reset();}}
+  setToggleVisible(on){this.toggleVisible=Boolean(this.toggle)&&Boolean(on);if(this.files.length)this.render();}
   reset(){this.sequence++;this.busy=false;this.resultState=null;this.clearError();this.files.forEach(f=>URL.revokeObjectURL(f.url));this.files=[];this.render();}
   pick(){if(this.busy)return;if(this.files.length>=3){this.say('Maximum 3 photos — remove one to add another.');return;}this.input.trigger('click');}
   clearError(){clearTimeout(this.sayTimer);this.status.text('').prop('hidden',true);}
@@ -66,9 +67,36 @@ window.PhotoSearch=class{
   }
   async confirm(){
     const d=this.dialog,go=d.find('[data-crop-search],[data-crop-whole]').prop('disabled',true);
-    try{const blob=await this.prepare();d[0].close();this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();}
+    try{const blob=await this.prepare();if(this.onPrepare){await this.onPrepare(blob);d[0].close();this.clearError();return;}d[0].close();this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();}
     catch(e){d.find('.photo-crop-error').text(e.message||'That photo could not be prepared. Try another one.').prop('hidden',false);}
     finally{go.prop('disabled',false);}
+  }
+  async addPrepared(blob){
+    if(!blob||this.files.length>=3)return;
+    this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();
+  }
+  static stash(blob){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>{
+        try{sessionStorage.setItem('refind_photo_handoff',JSON.stringify({ts:Date.now(),dataUrl:String(reader.result||'')}));resolve();}
+        catch{reject(new Error('Could not carry the photo to Explore. Try searching directly on Explore.'));}
+      };
+      reader.onerror=()=>reject(new Error('That photo could not be prepared. Try another one.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  static takeStash(){
+    let raw='';
+    try{raw=sessionStorage.getItem('refind_photo_handoff')||'';sessionStorage.removeItem('refind_photo_handoff');}catch{return null;}
+    if(!raw)return null;
+    try{
+      const data=JSON.parse(raw);
+      if(!data||typeof data.dataUrl!=='string'||!data.dataUrl.startsWith('data:image/jpeg;base64,')||Date.now()-Number(data.ts||0)>120000)return null;
+      const bin=atob(data.dataUrl.slice(data.dataUrl.indexOf(',')+1)),bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      return new Blob([bytes],{type:'image/jpeg'});
+    }catch{return null;}
   }
   async prepare(){
     const b=this.box,bm=this.bitmap,sx=Math.round(b.x*bm.width),sy=Math.round(b.y*bm.height),sw=Math.max(1,Math.round(b.w*bm.width)),sh=Math.max(1,Math.round(b.h*bm.height));
@@ -90,7 +118,7 @@ window.PhotoSearch=class{
     const count=this.files.length+' photo'+(this.files.length===1?'':'s');
     const label=$('<span>').addClass('photo-search-label').text(this.busy?'Searching by photo…':this.resultState==='no_match'?'No close matches · '+count:'Searching by photo · '+count);
     const top=$('<span>').addClass('photo-search-top').append(thumbs,label);
-    if(this.toggle){const group=$('<span>').addClass('photo-search-toggle').attr({role:'group','aria-label':this.toggle.label});this.toggle.options.forEach(([value,text])=>group.append($('<button>').attr({type:'button','aria-pressed':String(value===this.toggleValue)}).toggleClass('active',value===this.toggleValue).text(text).on('click',()=>{if(this.busy||value===this.toggleValue)return;this.toggleValue=value;this.resultState=null;this.render();this.search();})));top.append(group);}
+    if(this.toggle&&this.toggleVisible){const group=$('<span>').addClass('photo-search-toggle').attr({role:'group','aria-label':this.toggle.label});this.toggle.options.forEach(([value,text])=>group.append($('<button>').attr({type:'button','aria-pressed':String(value===this.toggleValue)}).toggleClass('active',value===this.toggleValue).text(text).on('click',()=>{if(this.busy||value===this.toggleValue)return;this.toggleValue=value;this.resultState=null;this.render();this.search();})));top.append(group);}
     const add=$('<button>').attr('type','button').addClass('text-button photo-search-add').text('+ Add').prop('hidden',capped).on('click',()=>this.pick());
     const clear=$('<button>').attr('type','button').addClass('text-button photo-search-clear').text('× Clear').on('click',()=>this.clear());
     c.prepend(top,$('<span>').addClass('photo-search-actions').append(add,clear));

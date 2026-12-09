@@ -124,13 +124,47 @@ final class VisualSearch
         return [' WHERE '.implode(' AND ', $where), $values];
     }
 
-    /** BM Reports tab: type (default all; the page sends LOST first) and the queue's state filter ('all' or a code). */
+    /** BM tabs: resource=reports (default, supports type + item status), claims (claim status), or handover (pickup status). */
     private function staffFilter(array $data): array
     {
-        Contract::allowed($data, ['type', 'status', '_csrf']);
+        Contract::allowed($data, ['resource', 'type', 'status', '_csrf']);
+        $resource = Contract::text($data, 'resource', 20, false) ?: 'reports';
+        if (! in_array($resource, ['reports', 'claims', 'handover'], true)) {
+            throw new ContractError('Invalid staff resource.', 400);
+        }
         $where = ["p.photo_kind='ITEM'"];
         $values = [];
         $status = Contract::text($data, 'status', 40, false);
+        if ($resource === 'claims') {
+            $claimWhere = 'c.item_id=p.item_id';
+            if ($status === '' || $status === 'active') {
+                $claimWhere .= " AND c.claim_status IN ('PENDING','NEED_MORE_INFO')";
+            } elseif ($status !== 'all') {
+                if (! in_array($status, ['PENDING', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED', 'WITHDRAWN'], true)) {
+                    throw new ContractError('Invalid claim state.', 400);
+                }
+                $claimWhere .= ' AND c.claim_status=?';
+                $values[] = $status;
+            }
+            $where[] = "EXISTS (SELECT 1 FROM claims c WHERE $claimWhere)";
+
+            return [' WHERE '.implode(' AND ', $where), $values];
+        }
+        if ($resource === 'handover') {
+            $pickupWhere = 'c.item_id=p.item_id';
+            if ($status === '' || $status === 'active') {
+                $pickupWhere .= " AND h.handover_status IN ('PENDING','SCHEDULED')";
+            } elseif ($status !== 'all') {
+                if (! in_array($status, ['PENDING', 'SCHEDULED', 'COMPLETED'], true)) {
+                    throw new ContractError('Invalid pickup state.', 400);
+                }
+                $pickupWhere .= ' AND h.handover_status=?';
+                $values[] = $status;
+            }
+            $where[] = "EXISTS (SELECT 1 FROM handovers h JOIN claims c ON c.claim_id=h.claim_id WHERE $pickupWhere)";
+
+            return [' WHERE '.implode(' AND ', $where), $values];
+        }
         if ($status !== '' && $status !== 'all') {
             if (! DB::selectOne('SELECT status_id FROM item_statuses WHERE status_code=?', [$status])) {
                 throw new ContractError('Invalid report state.', 400);

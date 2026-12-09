@@ -42,5 +42,5 @@ $api('staff.php', ['GET'], [ClaimReadController::class, 'staff'], 'BUILDING_MANA
 $api('handovers.php', ['GET'], [HandoverController::class, 'index'], 'authenticated');
 $api('account.php', ['GET'], [AccountController::class, 'show'], 'authenticated');
 // Photo search (Laravel divergence, 25 Nov 2026): fails closed (403 visual_disabled) without the visual stage.
-$api('visual-search.php', ['POST'], [VisualSearchController::class, 'explore'], 'STUDENT');
+$api('visual-search.php', ['POST'], [VisualSearchController::class, 'explore'], 'authenticated');
 $api('staff-visual-search.php', ['POST'], [VisualSearchController::class, 'staffReports'], 'BUILDING_MANAGEMENT');

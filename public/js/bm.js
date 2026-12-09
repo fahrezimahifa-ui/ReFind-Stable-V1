@@ -9,12 +9,13 @@ $(async function () {
   let selected = params.get(tab === 'claims' ? 'claim' : tab === 'reports' ? 'report' : 'handover') || (tab === 'handover' ? params.get('pickup') : null) || null;
   let pinned = Boolean(selected), initialFocus = Boolean(selected), current = null, page = 1;
   let request = 0, detailRequest = 0, countRequest = 0, countsLoaded = false, saving = false, operation = null, refs, trigger = null, timer;
+  let queueIds = [];
   let photo = null, photoData = null, reportType = ''; // Reports-tab photo search (round 5) & type filter (UX-31)
   const drafts = new Map();
   const labels = {approved:'Approve claim', rejected:'Reject claim', need_more_info:'Request more info', status:'Update report status', schedule:'Schedule pickup', reschedule:'Reschedule pickup', cancel_schedule:'Cancel pickup schedule', complete:'Confirm item returned', release:'Release pickup', custody:'Update where it is now'};
   const done = {approved:'Claim approved.', rejected:'Claim rejected.', need_more_info:'More information requested from the claimant.', status:'Report status updated.', schedule:'Pickup scheduled.', reschedule:'Pickup rescheduled.', cancel_schedule:'Appointment cancelled. Ownership stays approved.', complete:'Item return confirmed.', release:'Pickup released. The report and any linked Lost report are available again.'};
   done.custody = 'Saved where the item is now.';
-  const titles = {claims:'Review Queue', reports:'Report review', handover:'Pickups'};
+  const titles = {claims:'Claims', reports:'Reports', handover:'Pickups'};
   // SD-01 'Stored at' (IS301 research): BM records where a Found item is now; owners see it on the item.
   const custodyOn = document.body.dataset.custody === 'true' && Boolean(document.querySelector('#operation-custody-fields'));
   const custodyChoice = () => $('input[name="operation-custody"]:checked').val() || '';
@@ -32,31 +33,32 @@ $(async function () {
   const terminalStatuses = ['RESOLVED','UNCLAIMED_CLOSED'];
   const get = (endpoint, query = {}) => app.request(endpoint + '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== '' && v !== null && v !== undefined)));
   const mobile = () => innerWidth < 1100;
-  // Desktop: the page is the only scroller. The detail column is sticky and moves with the page until one of its edges
-  // reaches the window, so a tall record reads top to bottom while the queue keeps its place.
-  const detailBox = document.querySelector('#bm-detail');
-  let detailTop = null, lastScroll = scrollY, scrollFrame = 0;
-  const headerOffset = () => (document.querySelector('.app-header')?.getBoundingClientRect().height || 70) + 16;
-  function placeDetail(reset = false) {
-    if (!detailBox) return;
-    if (mobile()) { detailBox.style.removeProperty('top'); detailTop = null; lastScroll = scrollY; return; }
-    const high = headerOffset(), low = Math.min(high, (window.visualViewport?.height || innerHeight) - detailBox.offsetHeight - 16);
-    const delta = scrollY - lastScroll; lastScroll = scrollY;
-    detailTop = reset || detailTop === null ? high : Math.min(high, Math.max(low, detailTop - delta));
-    detailBox.style.top = Math.round(detailTop) + 'px';
-  }
-  // A new selection shows the record from its top without moving the page; the page moves only when the record's
-  // start cannot be shown in place (at the very end of a long queue).
+  const detailBox = document.querySelector('#bm-detail'), drawerBody = document.querySelector('.bm-drawer-body');
+  const placeDetail = () => { if (drawerBody) drawerBody.scrollTop = 0; };
   function revealDetail() {
-    if (mobile()) { U.focusRecord(detailBox); return; }
-    placeDetail(true);
-    if (!detailBox.hasAttribute('tabindex')) detailBox.setAttribute('tabindex', '-1');
-    detailBox.focus({preventScroll: true});
-    if (detailBox.getBoundingClientRect().top < headerOffset() - 2) U.focusRecord(detailBox);
+    placeDetail();
+    if (detailBox) {
+      if (!detailBox.hasAttribute('tabindex')) detailBox.setAttribute('tabindex', '-1');
+      detailBox.focus({preventScroll: true});
+    }
   }
-  addEventListener('scroll', () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; placeDetail(); }); }, {passive: true});
-  addEventListener('resize', () => placeDetail());
-  if (detailBox && window.ResizeObserver) new ResizeObserver(() => placeDetail()).observe(detailBox);
+  function runNavTransition(update) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && typeof document.startViewTransition === 'function') {
+      try {
+        return document.startViewTransition(() => update()).updateCallbackDone.catch(() => {});
+      } catch (e) {}
+    }
+    update();
+    return Promise.resolve();
+  }
+  function syncDrawerNav() {
+    const idx = selected ? queueIds.indexOf(String(selected)) : -1;
+    $('#bm-prev').prop('disabled', saving || idx <= 0);
+    $('#bm-next').prop('disabled', saving || idx < 0 || idx >= queueIds.length - 1);
+    $('#bm-drawer-pos').text(idx >= 0 ? (idx + 1) + ' / ' + queueIds.length : '');
+  }
+  const bmNoPhoto = () => $('<span>').addClass('no-photo').append($('<svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M3 16l5-5 4 4 3-3 6 5" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="9.5" r="1.3" fill="currentColor"/></svg>'), $('<span>').text('No photo'));
   $('#bm-queue-list').on('keydown', '.bm-queue-card', function (event) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     const cards = $('#bm-queue-list .bm-queue-card:not(:disabled)'), index = cards.index(this);
@@ -82,7 +84,12 @@ $(async function () {
     feedback(e.message || String(e)); $('#bm-retry').prop('hidden', false); $('#bm-loading').prop('hidden', true);
   }
   const emptyDetail = (title = 'Choose a record', message = claimsReadOnly ? 'Select a claim to see its details.' : 'Select a card to see its details and next steps.') => U.empty(title, message);
-  function setView(view) { $('.bm-layout').attr('data-mobile-view', view); }
+  function setView(view) {
+    const open = view === 'detail';
+    $('.bm-layout').attr({'data-mobile-view': view, 'data-drawer': open ? 'open' : 'closed'});
+    $('#bm-detail, #bm-drawer-backdrop').prop('hidden', !open);
+    syncDrawerNav();
+  }
   function syncReportType() {
     $('#bm-report-type').prop('hidden', tab !== 'reports' || Boolean(photo?.active()));
     $('[data-bm-report-type]').each(function () {
@@ -130,11 +137,10 @@ $(async function () {
     if (tab === 'reports' && reportType) query.type = reportType;
     if (status && status !== defaultStatus) query.status = status;
     if (page > 1) query.page = page;
-    // On phones an auto-selected record stays out of the URL until it is actually opened.
-    if (selected && (!mobile() || $('.bm-layout').attr('data-mobile-view') === 'detail')) query[paramKey()] = selected;
+    if (selected && $('.bm-layout').attr('data-drawer') === 'open') query[paramKey()] = selected;
     history.replaceState(history.state, '', app.base + 'admin.html?' + new URLSearchParams(query));
     document.title = titles[tab] + ' · ReFind';
-    $('#nav-home').attr('aria-current', 'page');
+    $('[data-bm-tab]').each(function () { $(this).attr('aria-current', $(this).attr('data-bm-tab') === tab ? 'page' : null); });
   }
   function switchState() {
     const state = $('#bm-state').empty();
@@ -143,11 +149,11 @@ $(async function () {
       : [['all','All reports'], ...refs.statuses.map(s => [s.code, U.statusNames[s.code] || s.name])];
     if (tab === 'claims') choices.unshift(['active','Active claims']);
     choices.forEach(([id, name]) => state.append($('<option>').val(id).text(name)));
-    $('#bm-title').text('Review Queue'); // matches the nav item; the tabs and intro name the section
+    $('#bm-title').text(titles[tab]);
     $('#bm-intro').text(tab === 'handover' ? 'Arrange pickup, update appointments, and record the return to a verified owner.' : tab === 'reports' ? 'Check reports and choose the next available step.' : claimsReadOnly ? 'Review claim details and ownership evidence.' : 'Compare the identifying details, then record your decision.');
-    $('#queue-title').text(tab === 'claims' ? 'Claims' : tab === 'reports' ? 'Reports' : 'Pickups');
+    $('#queue-title').text(titles[tab]);
     $('#bm-search').attr('placeholder', tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or area');
-    $('[data-bm-tab]').each(function () { const active = $(this).attr('data-bm-tab') === tab; $(this).toggleClass('active', active).attr('aria-pressed', String(active)); });
+    $('[data-bm-tab]').each(function () { const active = $(this).attr('data-bm-tab') === tab; $(this).toggleClass('active', active).attr({'aria-pressed': String(active), 'aria-current': active ? 'page' : null}); });
     syncReportType();
   }
   // A labelled row of photo thumbnails; each opens large. Public photos pass U.thumbUrl so the row loads card-sized copies.
@@ -231,7 +237,7 @@ $(async function () {
     if (!tabsAvailable.includes(nextTab) || saving && !afterSave) return;
     clearTimeout(timer); ++request; ++detailRequest;
     tab = nextTab; selected = String(id); pinned = true; initialFocus = true; page = 1; current = null; reportType = '';
-    $('#bm-search').val(''); switchState(); setView('detail'); syncUrl(); await loadQueue(1, true);
+    $('#bm-search').val(''); photo?.reset(); photoData = null; photo?.setAvailable(tab === 'claims' || (tab === 'reports' && reportsAvailable) || (tab === 'handover' && handoversAvailable)); photo?.setToggleVisible(tab === 'reports'); await runNavTransition(() => { switchState(); setView('detail'); syncUrl(); }); await loadQueue(1, true);
   }
   const heading = title => $('<h2>').attr('title', title).text(U.titleParts(title).display);
   const recordHeading=(title,chips)=>$('<header>').addClass('bm-record-heading').append(chips,heading(title));
@@ -297,7 +303,7 @@ $(async function () {
     actions.append($('<a>').addClass('btn btn-outline').attr('href',U.itemUrl(report.item_id)).text('Public detail'));
     const list = $('<ol>'); report.history.forEach(event => list.append($('<li>').append($('<strong>').text(event.status), $('<p>').text(U.date(event.at,true) + (event.note ? ' · ' + event.note : '')))));
     if (actions.children().length) box.append(actions);
-    return box.append($('<section>').addClass('bm-audit').append($('<h3>').text('Status history'),list));
+    return box.append($('<section>').addClass('bm-audit').append($('<details>').addClass('bm-audit-disclosure').append($('<summary>').append($('<span>').text('Status history'), $('<span>').addClass('bm-audit-count').text(String(report.history.length))), list)));
   }
   function localInput(value) {
     if (!value) return '';
@@ -366,7 +372,7 @@ $(async function () {
       audit.append(entry);
     });
     if (!record.audit?.length) audit.append($('<li>').text('No pickup changes recorded yet.'));
-    return box.append($('<section>').addClass('bm-audit').append($('<h3>').text('Private pickup history'),audit));
+    return box.append($('<section>').addClass('bm-audit').append($('<details>').addClass('bm-audit-disclosure').append($('<summary>').append($('<span>').text('Private pickup history'), $('<span>').addClass('bm-audit-count').text(String((record.audit || []).length))), audit)));
   }
   async function loadDetail(focus = false) {
     const sequence = ++detailRequest, type = tab, id = selected; current = null;
@@ -381,9 +387,9 @@ $(async function () {
         data.item = itemData?.item || null;
       }
       current = data; $('#bm-detail-content').empty().append(type === 'claims' ? claimDetail(data) : type === 'reports' ? reportDetail(data) : handoverDetail(data));
-      if(focus)document.querySelector('#bm-detail').scrollTop=0;
+      placeDetail();
       $('.bm-queue-card').each(function () { const active = $(this).attr('data-record-id') === selected; $(this).toggleClass('selected',active).attr('aria-pressed',String(active)); });
-      if (focus) setView('detail');
+      setView('detail');
       syncUrl(); if (focus) revealDetail();
     } catch (e) {
       if (sequence !== detailRequest) return;
@@ -404,14 +410,14 @@ $(async function () {
     try {
       const query = {q:$('#bm-search').val().trim(),status:$('#bm-state').val(),page,limit:24};
       if (tab === 'reports' && reportType) query.type = reportType;
-      // Photo search (round 5): ranked matches replace the queue page while the photo pill is active.
-      const data = tab === 'reports' && photoData ? photoData : tab === 'handover' ? await get('handovers.php',query) : await get('staff.php',{...query,resource:tab});
+      // Photo search (round 5 + BM parity): ranked matches replace the queue page while the photo pill is active.
+      const data = photoData ? photoData : tab === 'handover' ? await get('handovers.php',query) : await get('staff.php',{...query,resource:tab});
       if (sequence !== request) return;
       // A remembered page past the end (records were decided meanwhile) falls back to the last page.
       if (data.total && page > data.pages) return loadQueue(data.pages, keepFeedback, options);
       const countHint = {
-        claimsCounts: tab === 'claims' && data.counts ? data.counts : null,
-        handoverActive: tab === 'handover' && query.status === 'active' && !query.q && data.pages === 1 ? data : null,
+        claimsCounts: !photoData && tab === 'claims' && data.counts ? data.counts : null,
+        handoverActive: !photoData && tab === 'handover' && query.status === 'active' && !query.q && data.pages === 1 ? data : null,
       };
       if (!countsLoaded || options?.refreshCounts) await refreshTabCounts(countHint);
       else {
@@ -419,45 +425,71 @@ $(async function () {
         if (countHint.handoverActive && handoversAvailable) applyTabCount('#bm-count-handover', countHint.handoverActive.total, 'pickup', (countHint.handoverActive.handovers || []).filter(U.pickupPastDue).length);
       }
       const records = tab === 'claims' ? data.claims : tab === 'reports' ? data.reports : data.handovers;
+      queueIds = records.map(record => String(record[idKey()]));
+      const wasOpen = $('.bm-layout').attr('data-drawer') === 'open';
       if (options?.approved) {
         selected = null; pinned = false;
-      } else if (!pinned && !records.some(record => String(record[idKey()]) === selected)) {
-        const pick = options?.skipId ? (records.find(record => String(record[idKey()]) !== options.skipId) || records[0]) : records[0];
-        selected = pick ? String(pick[idKey()]) : null;
+      } else if (options?.keepOpen) {
+        if (!pinned && !records.some(record => String(record[idKey()]) === selected)) {
+          const pick = options?.skipId ? (records.find(record => String(record[idKey()]) !== options.skipId) || records[0]) : records[0];
+          selected = pick ? String(pick[idKey()]) : null;
+        }
+      } else if (!selected && !wasOpen) {
+        selected = null;
       }
       const outside = !options?.approved && Boolean(selected) && !records.some(record => String(record[idKey()]) === selected);
-      $('#bm-selection-note').text(mobile() ? 'This linked or saved record is not in the current list. Back to queue returns to that list.' : 'This linked or saved record is not in the current list. Choose a card to return to it.').prop('hidden',!outside);
-      const box = $('#bm-queue-list').removeAttr('aria-busy').empty(); $('#queue-count').text(tab === 'reports' && photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
+      $('#bm-selection-note').text('This linked or saved record is not in the current list. Close the drawer to browse the grid.').prop('hidden',!outside);
+      const box = $('#bm-queue-list').removeAttr('aria-busy').empty(); $('#queue-count').text(photoData ? data.total + ' photo match' + (data.total === 1 ? '' : 'es') : U.plural(data.total, 'record'));
       records.forEach(record => {
         const id = String(record[idKey()]), code = tab === 'claims' ? record.claim_status : tab === 'reports' ? record.status_code : record.handover_status;
         const label = tab === 'claims' ? U.claimNames[code] : tab === 'reports' ? U.statusNames[code] : U.pickupNames[code];
-        const detail = tab === 'claims' ? record.claimant_name + ' · ' + U.plural(record.proof_count, 'supporting image') : tab === 'reports' ? (record.item_type === 'LOST' ? 'Lost · ' : 'Found · ') + U.locationText(record) : record.claimant_name + ' · ' + (code === 'COMPLETED' ? 'Returned' : record.scheduled_at ? U.date(record.scheduled_at,true) : 'Not scheduled yet');
-        const summary=$('<p>').text(detail);
-        if(tab!=='reports'){const extra=tab==='claims'?U.plural(record.proof_count,'supporting image'):code==='COMPLETED'?'Returned':record.scheduled_at?U.date(record.scheduled_at,true):'Not scheduled yet';summary.empty().addClass('bm-queue-person').append(shell.identity(record.claimant_name,record.claimant_avatar_url),$('<span>').text(extra));}
-        // One chip per card: a claim resubmitted after a more-info request (server flag) shows that as its chip.
-        const head = U.stateChip(code, tab === 'claims' && record.resubmitted === true ? 'Resubmitted' : label);
-        const parts = [head,tab==='handover'&&U.pickupPastDue(record)?$('<span>').addClass('past-due-flag').text('Time passed'):null,$('<h3>').attr('title',record.title).text(U.titleParts(record.title).display),U.demoChip(record.title),summary];
-        // Photo matches: the matched photo as a thumbnail and the similarity label beside the status chip.
-        const content = record.match_label ? [U.fadeImage($('<img>').addClass('bm-photo-thumb').attr({alt:'',loading:'lazy',decoding:'async',width:64,height:64})).attr('src',U.thumbUrl(record.photos[0],160)),$('<span>').addClass('bm-photo-text').append($('<span>').addClass('bm-photo-chips').append(parts[0],$('<span>').addClass('bm-photo-label is-'+record.match_label).text(record.match_label==='very_similar'?'Very similar':'Similar')),...parts.slice(1))] : parts;
-        box.append($('<button>').addClass('bm-queue-card').toggleClass('selected',id === selected).toggleClass('has-photo',Boolean(record.match_label)).attr({type:'button','data-record-id':id,'aria-pressed':String(id === selected)}).append(...content).on('click',async function () {
+        const media = $('<div>').addClass('card-media');
+        if (record.photos?.length) {
+          const img = $('<img>').attr({alt:'', loading:'lazy', decoding:'async', width:480, height:360});
+          U.fadeImage(img, () => img.replaceWith(bmNoPhoto())).attr('src', U.thumbUrl(record.photos[0], 480));
+          media.append(img);
+        } else {
+          media.append(bmNoPhoto());
+        }
+        if (record.match_label) {
+          media.append($('<span>').addClass('photo-tags').append($('<span>').addClass('similarity-label photo-match is-' + record.match_label).text(record.match_label === 'very_similar' ? 'Very similar' : 'Similar')));
+        }
+        const chipRow = $('<div>').addClass('bm-card-chips').append(U.stateChip(code, tab === 'claims' && record.resubmitted === true ? 'Resubmitted' : label));
+        if (tab === 'handover' && U.pickupPastDue(record)) chipRow.append($('<span>').addClass('past-due-flag').text('Time passed'));
+        const body = $('<div>').addClass('bm-card-body').append(chipRow, $('<h3>').attr('title', record.title).text(U.titleParts(record.title).display), U.demoChip(record.title));
+        if (tab === 'reports') {
+          body.append($('<p>').addClass('card-meta card-where').text((record.item_type === 'LOST' ? 'Lost · ' : 'Found · ') + U.locationText(record)));
+          if (showsCustody(record)) {
+            const ct = U.custodyText(record);
+            if (ct) body.append($('<p>').addClass('card-meta card-stored').append($('<span>').addClass('field-label').text('Stored at'), $('<span>').addClass('card-stored-value').text(ct)));
+          }
+          body.append($('<p>').addClass('card-meta card-when').text(U.eventDate(record)));
+        } else {
+          const extra = tab === 'claims' ? U.plural(record.proof_count, 'supporting image') : code === 'COMPLETED' ? 'Returned' : record.scheduled_at ? U.date(record.scheduled_at, true) : 'Not scheduled yet';
+          body.append($('<p>').addClass('bm-queue-person').append(shell.identity(record.claimant_name, record.claimant_avatar_url), $('<span>').addClass('card-meta').text(extra)));
+        }
+        box.append($('<button>').addClass('bm-queue-card').toggleClass('selected', id === selected).attr({type:'button', 'data-record-id':id, 'aria-pressed':String(id === selected)}).append(media, body).on('click', async function () {
           if (saving) return; selected = id; pinned = false; $('#bm-selection-note').prop('hidden',true);
-          // On phones the detail is its own step, so the system Back button returns to the list.
-          if (mobile() && !history.state?.bmDetail) history.pushState({bmDetail:true}, '', app.base + 'admin.html?' + new URLSearchParams({tab, [paramKey()]: id}));
+          if (!history.state?.bmDetail) history.pushState({bmDetail:true}, '', app.base + 'admin.html?' + new URLSearchParams({tab, [paramKey()]: id}));
           setView('detail'); await loadDetail(true);
         }));
       });
-      if (!records.length) box.append(tab === 'reports' && photoData ? emptyDetail('No photo matches','Try All reports, another state, or another photo.') : query.q ? emptyDetail('No matching records','Try another search word or clear the search.') : emptyDetail('Queue is clear','Nothing in this view needs attention. Change the filter to revisit outcomes.'));
+      if (!records.length) box.append(photoData ? emptyDetail('No photo matches', tab === 'reports' ? 'Try All reports, another state, or another photo.' : 'Try another state or another photo.') : query.q ? emptyDetail('No matching records','Try another search word or clear the search.') : emptyDetail('Queue is clear','Nothing in this view needs attention. Change the filter to revisit outcomes.'));
       const pager = $('#bm-pager').empty();
       if (data.pages > 1) pager.append($('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',page <= 1).text('Previous').on('click',() => { resetSelection(); loadQueue(page - 1); }),$('<span>').text(page + ' / ' + data.pages),$('<button>').addClass('btn btn-outline').attr('type','button').prop('disabled',page >= data.pages).text('Next').on('click',() => { resetSelection(); loadQueue(page + 1); }));
+      syncDrawerNav();
       // Remove the queue loading row before focus calculates its final scroll position.
       syncUrl(); $('#bm-loading').prop('hidden',true);
       if (options?.approved) {
         current = null;
         $('#bm-detail-content').empty().append(approvedSuccessDetail(options.approved, records[0] || null));
         setView('detail');
-        if (!mobile()) placeDetail(true);
+        placeDetail();
+      } else if (selected) {
+        setView('detail');
+        await loadDetail(initialFocus || Boolean(options?.keepOpen));
       } else {
-        await loadDetail(initialFocus);
+        setView('queue');
       }
       initialFocus = false;
       if (sequence !== request) return;
@@ -546,11 +578,28 @@ $(async function () {
   function rememberDraft() { if (operation) drafts.set(draftKey(operation),{note:$('#operation-note').val(),location:$('#operation-location').val(),date:$('#operation-date').val(),status:$('#operation-status').val(),custody:custodyChoice(),custodyPlace:$('#operation-custody-place').val()}); }
   function showQueue() {
     setView('queue'); const previous = selected; selected = null; current = null; pinned = false; ++detailRequest; syncUrl();
+    $('.bm-queue-card').removeClass('selected').attr('aria-pressed', 'false');
     $('#bm-selection-note').prop('hidden',true);
     const card = $('.bm-queue-card').filter(function () { return $(this).attr('data-record-id') === previous; })[0];
-    if (card) U.focusRecord(card); else U.focusRecord(document.querySelector('#bm-search'));
+    if (card) card.focus({preventScroll: true}); else document.querySelector('#bm-search')?.focus({preventScroll: true});
   }
-  $('#bm-back').on('click',() => { if (history.state?.bmDetail) history.back(); else showQueue(); });
+  function closeDrawer() { if (!saving) { if (history.state?.bmDetail) history.back(); else showQueue(); } }
+  async function stepDrawer(delta) {
+    if (saving || !selected) return;
+    const idx = queueIds.indexOf(String(selected)), nextId = queueIds[idx + delta];
+    if (!nextId) return;
+    selected = nextId; pinned = false; $('#bm-selection-note').prop('hidden', true);
+    await loadDetail(true);
+  }
+  $('#bm-back, #bm-drawer-backdrop').on('click', closeDrawer);
+  $('#bm-prev').on('click', () => stepDrawer(-1));
+  $('#bm-next').on('click', () => stepDrawer(1));
+  $(document).on('keydown', event => {
+    if (event.key !== 'Escape' || saving) return;
+    if ($('.bm-layout').attr('data-drawer') !== 'open') return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault(); closeDrawer();
+  });
   window.addEventListener('popstate', () => {
     if (saving || document.querySelector('#operation-dialog')?.open) { history.pushState({bmDetail:true}, '', location.href); return; }
     const id = new URLSearchParams(location.search).get(paramKey());
@@ -659,10 +708,9 @@ $(async function () {
           : ['reports', doneOp.id, 'View archived report'];
         next = $('<button>').addClass('text-button').attr('type','button').prop('disabled',true).text(viewTarget[2]).on('click',() => openRecord(viewTarget[0], viewTarget[1]));
         pinned = false; selected = null;
-        if (mobile()) setView('queue');
-        await loadQueue(page, true, {refreshCounts:true, skipId:String(doneOp.id)});
+        await loadQueue(page, true, {refreshCounts:true, keepOpen:true, skipId:String(doneOp.id)});
       } else {
-        pinned = true; await loadQueue(page,true,{refreshCounts:true});
+        pinned = true; await loadQueue(page,true,{refreshCounts:true, keepOpen:true});
       }
       feedback(done[action],true,next);
       await shell.refreshUnread();
@@ -701,28 +749,37 @@ $(async function () {
     if (savedStatus && $('#bm-state option').toArray().some(option => option.value === savedStatus)) $('#bm-state').val(savedStatus);
     $('#bm-search').val((params.get('q') || '').slice(0, 100));
     page = Number.isInteger(savedPage) && savedPage >= 1 && savedPage <= 100000 ? savedPage : 1;
-    // Photo search on the Reports tab (round 5): Lost reports first, a switch in the pill widens to all reports; the State
-    // filter re-runs the search. Typed words are set aside and come back with × Clear. Desktop opens the best match.
-    const wordsPlaceholder = $('#bm-search').attr('placeholder');
+    // Photo search on BM tabs (Reports, Claims, Pickups): Reports defaults to Lost with a toggle for All reports;
+    // Claims and Pickups filter by the tab's state dropdown. Typed words are set aside and come back with × Clear.
+    const searchPlaceholder = () => tab === 'reports' ? 'Search item, reporter or area' : 'Search item, claimant or area';
+    const photoTabAvailable = () => tab === 'claims' || (tab === 'reports' && reportsAvailable) || (tab === 'handover' && handoversAvailable);
     const photoNotice = $('<p>').addClass('photo-search-notice').attr('role','status').prop('hidden',true).insertAfter('.bm-filters');
     const photoFallback = $('<p>').addClass('bm-photo-fallback').attr('role','status').text('Showing all reports').prop('hidden',true).insertBefore('#bm-queue-list');
     // lead: words the photo row already shows on wider screens (its label is screen-reader-only on phones), so the
     // notice repeats them on phones only (polish.css .photo-notice-lead).
     const notice = (text, lead) => photoNotice.empty().append(lead ? $('<span>').addClass('photo-notice-lead').text(lead + ' ') : null, text || '').prop('hidden',!text);
     let photoMode = false, savedWords = '';
-    function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',wordsPlaceholder).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } syncReportType(); }
-    if (state.visual_staff_enabled === true && reportsAvailable) photo = new PhotoSearch({field:$('#bm-search').closest('.search-field'),container:'.bm-filters',endpoint:'staff-visual-search.php',
+    function endPhoto(restore) { photoData = null; notice(''); photoFallback.prop('hidden',true); if (photoMode) { $('#bm-search').attr('placeholder',searchPlaceholder()).val(restore ? savedWords : $('#bm-search').val()); photoMode = false; savedWords = ''; } syncReportType(); }
+    if (state.visual_staff_enabled === true) photo = new PhotoSearch({field:$('#bm-search').closest('.search-field'),container:'.bm-filters',endpoint:'staff-visual-search.php',
       toggle:{label:'Reports to compare',options:[['LOST','Lost reports'],['','All reports']],value:'LOST'},
-      fields:() => ({type:photo.toggleValue,status:$('#bm-state').val()}),
+      fields:() => tab === 'reports' ? {resource:'reports',type:photo.toggleValue,status:$('#bm-state').val()} : {resource:tab,status:$('#bm-state').val()},
       onStart:() => { if (!photoMode) savedWords = $('#bm-search').val(); photoMode = true; $('#bm-search').val('').attr('placeholder','Searching by photo'); notice(''); photoFallback.prop('hidden',true); syncReportType(); resetSelection(); },
-      onResults:r => { photoData = r.state === 'matches' ? {reports:r.reports,total:r.reports.length,page:1,pages:1} : null; photoFallback.prop('hidden',r.state !== 'no_match'); if (!photoData) { if (r.state === 'no_match') notice('Try cropping closer to the item or adding another angle.', 'No close photo matches.'); else notice('Photo search is not ready yet: report photos are still being prepared.'); } pinned = false; selected = null; loadQueue(1); },
+      onResults:r => {
+        const key = tab === 'claims' ? 'claims' : tab === 'handover' ? 'handovers' : 'reports';
+        const list = r[key] || [];
+        photoData = r.state === 'matches' ? {[key]:list,total:list.length,page:1,pages:1} : null;
+        photoFallback.text(tab === 'claims' ? 'Showing all claims' : tab === 'handover' ? 'Showing all pickups' : 'Showing all reports').prop('hidden',r.state !== 'no_match');
+        if (!photoData) { if (r.state === 'no_match') notice('Try cropping closer to the item or adding another angle.', 'No close photo matches.'); else notice('Photo search is not ready yet: item photos are still being prepared.'); }
+        pinned = false; selected = null; loadQueue(1);
+      },
       onError:e => { photoData = null; photoFallback.prop('hidden',true); notice(e.message || 'Photo search is unavailable. You can still search by keyword.'); loadQueue(1); },
       onClear:restore => { endPhoto(restore); resetSelection(); loadQueue(1); }});
-    photo?.setAvailable(tab === 'reports');
+    photo?.setAvailable(photoTabAvailable());
+    photo?.setToggleVisible(tab === 'reports');
     $('#bm-search').on('input',() => { if (saving) return; clearTimeout(timer); if (photo?.active()) { photo.clear(false); return; } resetSelection(); timer = setTimeout(() => loadQueue(1),200); });
-    $('#bm-state').on('change',() => { if (saving) return; clearTimeout(timer); if (photo?.active() && tab === 'reports') { photo.search(); return; } resetSelection(); loadQueue(1); });
+    $('#bm-state').on('change',() => { if (saving) return; clearTimeout(timer); if (photo?.active()) { photo.search(); return; } resetSelection(); loadQueue(1); });
     $('[data-bm-report-type]').on('click',function () { if (saving) return; const nextType = $(this).attr('data-bm-report-type') || ''; if (nextType === reportType) return; clearTimeout(timer); reportType = nextType; syncReportType(); resetSelection(); loadQueue(1); });
-    $('[data-bm-tab]').on('click',async function () { if (saving) return; clearTimeout(timer); resetSelection(); tab = $(this).attr('data-bm-tab'); reportType = ''; page = 1; endPhoto(false); photo?.setAvailable(tab === 'reports'); $('#bm-search').val(''); switchState(); syncUrl(); await loadQueue(1); });
+    $('[data-bm-tab]').on('click',async function (event) { event.preventDefault(); if (saving) return; shell.setNavigation(false); const nextTab = $(this).attr('data-bm-tab'); if (nextTab === tab) return; clearTimeout(timer); resetSelection(); tab = nextTab; reportType = ''; page = 1; photo?.reset(); endPhoto(false); photo?.setAvailable(photoTabAvailable()); photo?.setToggleVisible(tab === 'reports'); $('#bm-search').val(''); window.scrollTo({top: 0, behavior: 'instant'}); await runNavTransition(() => { switchState(); syncUrl(); }); await loadQueue(1); });
     $('#bm-retry').on('click',() => loadQueue(page)); U.trackReturn('admin', 'Back to Review Queue'); await loadQueue();
     U.restoreReturn('admin');
     // A decision note typed before the session ended comes back in its dialog.

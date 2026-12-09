@@ -184,28 +184,12 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 .bm-decision-done-actions .text-button{padding:8px 10px}
 @media(max-width:679px){.bm-decision-done-actions .btn{width:100%}}
 @media(min-width:1100px){
-  /* The tabs fill the queue column exactly, so the search panel lines up with the detail panel below it. */
-  .bm-main{--bm-queue-width:320px;display:grid;grid-template-columns:var(--bm-queue-width) minmax(0,1fr);column-gap:22px;align-items:center}
-  .bm-main>*{grid-column:1/-1}
-  .bm-main>.page-heading{margin-bottom:16px}
+  /* Dedicated BM workflow pages (Claims / Reports / Pickups live in the topbar): clean full-width filter bar above a full-width photo card grid. */
+  .bm-main>.page-heading{margin-bottom:18px}
   .bm-main .page-heading h1{font-size:32px;margin:2px 0 4px}
   .bm-main .page-heading p{font-size:15px}
-  .bm-main>#bm-tabs{grid-column:1;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .bm-main>#bm-tabs .type-tab{min-width:0;padding-inline:8px}
-  .bm-main>.bm-filters{grid-column:2;margin:0;padding:10px}
-  /* One toolbar panel (owner, 29 Nov 2026): the search panel spans both columns and the tabs sit inside its left edge,
-     still exactly the queue column wide, so the search keeps lining up with the detail panel and no empty space opens
-     beside the tabs when photo search adds its row (which runs the panel's full width). Phones keep their layout. */
-  .bm-main>#bm-tabs,.bm-main>.bm-filters{grid-row:2}
-  .bm-main>#bm-tabs{position:relative;z-index:1;align-self:start;margin:10px 0 0 10px}
-  .bm-main>#bm-tabs .type-tab{min-height:48px}
-  .bm-main>.bm-filters{grid-column:1/-1;padding-left:calc(var(--bm-queue-width) + 22px)}
-  .bm-main>.bm-filters>.photo-search-chip,.bm-main>.bm-filters>.photo-search-error{flex-basis:calc(100% + var(--bm-queue-width) + 12px);margin-left:calc(-1 * (var(--bm-queue-width) + 12px))}
-  .bm-main>.bm-layout{margin-top:16px;grid-template-columns:var(--bm-queue-width) minmax(0,1fr)}
-  /* Here the detail panel is the scroll container: its own padding is the bar's inset, so a stuck bar sits as far from
-     the panel's bottom edge as from its sides, and scrolled-to controls stay clear of it. */
-  .bm-detail{scroll-padding-bottom:104px}
-  .bm-detail .bm-detail-actions{bottom:0}
+  .bm-main>.bm-filters{margin:0;padding:12px 14px}
+  .bm-main>.bm-layout{margin-top:20px}
 }
 
 /* Item page: report journey stepper and history log (calm, token-based, no motion). */
@@ -317,16 +301,7 @@ html:has(.sticky-form-actions),html:has(.bm-detail-actions){scroll-padding-botto
 /* Long body copy is justified on tablet and desktop widths only. Titles, labels, meta lines and phone columns stay
    start-aligned, and hyphenation keeps the word spacing even. */
 @media(min-width:768px){#item-description,.bm-detail .item-description,.bm-block p,.notification-card .notification-message{text-align:justify;text-justify:inter-word;-webkit-hyphens:auto;hyphens:auto}}
-/* Review Queue on desktop: the page is the only scroller. Queue and detail keep their natural height; bm.js keeps the
-   detail column sticky so the selected record stays in view, and the decision bar sticks to the window's bottom. */
-@media(min-width:1100px){
-  .bm-layout{height:auto;align-items:start}
-  .bm-queue,.bm-detail{height:auto}
-  .bm-queue{display:block;overflow:visible}
-  .bm-queue #bm-queue-list{overflow:visible;padding-right:0;scrollbar-gutter:auto}
-  .bm-detail{position:sticky;top:calc(var(--app-header-height,70px) + 16px);overflow:visible;scrollbar-gutter:auto;overscroll-behavior:auto;scroll-padding-bottom:0}
-  .bm-detail .bm-detail-actions{bottom:calc(var(--space-2) + env(safe-area-inset-bottom))}
-}
+/* BM layout now uses a full-width photo card grid with a fixed right-side Slide-Over Detail Drawer (styled below). */
 /* Pickup detail: appointment changes and release sit in labelled sections below the two main actions. */
 .bm-action-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .bm-detail .bm-action-section h3{margin:0;font-size:15px;font-weight:700}
@@ -851,7 +826,7 @@ p.context-note,p.journey-note,p.report-visibility,p.photo-search-notice{max-widt
 .bm-photo-label{display:inline-flex;align-items:center;padding:5px 8px;border-radius:7px;background:var(--primary-soft);color:var(--navy);font-size:12px;font-weight:700}
 .bm-photo-label.is-very_similar{background:var(--info-bg);color:var(--info)}
 :root[data-theme="dark"] .bm-queue-card .bm-photo-label{border:1px solid transparent}
-:root[data-theme="dark"] .bm-queue-card.selected .item-chip,:root[data-theme="dark"] .bm-queue-card:hover .item-chip,:root[data-theme="dark"] .bm-queue-card.selected .bm-photo-label,:root[data-theme="dark"] .bm-queue-card:hover .bm-photo-label{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32)}
+:root[data-theme="dark"] .bm-queue-card.selected .bm-photo-label,:root[data-theme="dark"] .bm-queue-card:hover .bm-photo-label{background:rgb(11 18 32 / .55);border-color:rgb(155 179 255 / .32)}
 .bm-photo-fallback{display:flex;align-items:center;gap:10px;max-width:none;margin:0 0 12px;color:var(--muted);font-size:13px;font-weight:500}
 .bm-photo-fallback::before,.bm-photo-fallback::after{content:"";flex:1;height:1px;background:var(--line)}
 .bm-photo-fallback[hidden]{display:none}
@@ -1006,6 +981,9 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
     @media(prefers-reduced-motion:no-preference){
       .primary-links:has(.nav-link[aria-current="page"])>.nav-pill{view-transition-name:nav-pill}
       #nav-home{view-transition-name:nav-link-home}
+      #nav-bm-claims{view-transition-name:nav-link-bm-claims}
+      #nav-bm-reports{view-transition-name:nav-link-bm-reports}
+      #nav-bm-handover{view-transition-name:nav-link-bm-handover}
       .primary-links [data-main-nav="browse"]{view-transition-name:nav-link-browse}
       .primary-links [data-main-nav="report"]{view-transition-name:nav-link-report}
       .primary-links [data-main-nav="my-reports"]{view-transition-name:nav-link-my-reports}
@@ -1014,9 +992,9 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
       ::view-transition-group(nav-pill){z-index:3;animation-duration:var(--motion-base);animation-timing-function:var(--motion-ease);overflow:hidden;border-radius:10px}
       ::view-transition-old(nav-pill){animation:none;opacity:0;height:100%;width:100%}
       ::view-transition-new(nav-pill){animation:none;mix-blend-mode:normal;height:100%;width:100%}
-      ::view-transition-group(nav-link-home),::view-transition-group(nav-link-browse),::view-transition-group(nav-link-report),::view-transition-group(nav-link-my-reports),::view-transition-group(nav-link-history),::view-transition-group(nav-link-notifications){z-index:4;animation-duration:0s}
-      ::view-transition-old(nav-link-home),::view-transition-old(nav-link-browse),::view-transition-old(nav-link-report),::view-transition-old(nav-link-my-reports),::view-transition-old(nav-link-history),::view-transition-old(nav-link-notifications){animation:none;opacity:0}
-      ::view-transition-new(nav-link-home),::view-transition-new(nav-link-browse),::view-transition-new(nav-link-report),::view-transition-new(nav-link-my-reports),::view-transition-new(nav-link-history),::view-transition-new(nav-link-notifications){animation:none;mix-blend-mode:normal}
+      ::view-transition-group(nav-link-home),::view-transition-group(nav-link-bm-claims),::view-transition-group(nav-link-bm-reports),::view-transition-group(nav-link-bm-handover),::view-transition-group(nav-link-browse),::view-transition-group(nav-link-report),::view-transition-group(nav-link-my-reports),::view-transition-group(nav-link-history),::view-transition-group(nav-link-notifications){z-index:4;animation-duration:0s}
+      ::view-transition-old(nav-link-home),::view-transition-old(nav-link-bm-claims),::view-transition-old(nav-link-bm-reports),::view-transition-old(nav-link-bm-handover),::view-transition-old(nav-link-browse),::view-transition-old(nav-link-report),::view-transition-old(nav-link-my-reports),::view-transition-old(nav-link-history),::view-transition-old(nav-link-notifications){animation:none;opacity:0}
+      ::view-transition-new(nav-link-home),::view-transition-new(nav-link-bm-claims),::view-transition-new(nav-link-bm-reports),::view-transition-new(nav-link-bm-handover),::view-transition-new(nav-link-browse),::view-transition-new(nav-link-report),::view-transition-new(nav-link-my-reports),::view-transition-new(nav-link-history),::view-transition-new(nav-link-notifications){animation:none;mix-blend-mode:normal}
     }
   }
 }
@@ -1083,7 +1061,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 
 /* ---- Motion batch 3: floating top-centre toasts (#shell-feedback) with zero page movement. ---- */
 #shell-feedback{
-  position:fixed;top:calc(var(--app-header-height,70px) + 10px);left:50%;z-index:1050;
+  position:fixed;top:calc(var(--app-header-height,70px) + 10px);left:50%;z-index:1070;
   width:min(480px,calc(100vw - 2 * var(--page-gutter)));margin:0;
   transform:translate3d(-50%,0,0);
   box-shadow:0 14px 34px rgb(15 25 50 / .18),var(--glass-shadow);
@@ -1188,7 +1166,7 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 .discovery-card .card-meta.card-stored{position:relative;display:grid;gap:2px;margin:4px 0 0;padding:10px 0 0}
 .discovery-card .card-meta.card-stored::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--line) 18%,var(--line) 82%,transparent);pointer-events:none}
 .discovery-card .card-stored-value{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.bm-detail .custody-update{display:inline-block;margin-top:4px}
+.bm-detail .custody-update{display:block;width:fit-content;margin-top:4px}
 /* IS301 research: a claim answers Building Management's three desk questions; student and BM views list them apart. */
 .claim-questions-hint{margin:0 0 4px}
 .claim-answers{display:grid;gap:10px;margin:0}
@@ -1227,7 +1205,6 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
 :root[data-theme="dark"] .item-chip.state.attention,:root[data-theme="dark"] .item-chip.wait{background:#423522;border-color:#a8884f;color:#fbe0a8}
 :root[data-theme="dark"] .item-chip.state.rejected{background:#472739;border-color:#b06e85;color:#ffc6d1}
 :root[data-theme="dark"] .item-chip.done{background:#193e32;border-color:#4e8f75;color:#ace9c9}
-:root[data-theme="dark"] .bm-queue-card.selected .item-chip,:root[data-theme="dark"] .bm-queue-card:hover .item-chip{background:rgb(11 18 32 / .62);border-color:rgb(155 179 255 / .38)}
 .bm-type-btn.active,.photo-search-toggle button.active{background:var(--nav-pill-bg);color:var(--nav-pill-ink)}
 .bm-type-filter.has-tab-pill>.bm-type-btn.active,.bm-type-filter.has-tab-pill>.bm-type-btn.active:hover,
 .photo-search-toggle.has-tab-pill>button.active,.photo-search-toggle.has-tab-pill>button.active:hover{background:transparent;color:var(--nav-pill-ink)}
@@ -1235,4 +1212,77 @@ p.draft-restored{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;mar
   .primary-links:has(.nav-link[aria-current="page"])>.nav-pill{background:Canvas;border:2px solid Highlight}
   .app-nav .nav-link[aria-current="page"],.account-link[aria-current="page"]{box-shadow:none;outline:2px solid Highlight}
   .unread-badge,.account-initials,.item-chip{border-color:ButtonText}
+}
+
+/* ---- Batch 2 (9 Dec 2026): BM topbar workflow links (Claims / Reports / Pickups) and collapsible Audit/History disclosures. ---- */
+.app-nav .nav-link-bm{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.app-nav .nav-link-bm .bm-tab-badge{min-width:22px;height:22px;padding:0 6px;border-color:var(--nav-pill-edge);background:var(--nav-pill-bg);color:var(--nav-pill-ink)}
+.app-nav .nav-link-bm[aria-current="page"] .bm-tab-badge{background:var(--panel);border-color:var(--nav-pill-edge);color:var(--nav-pill-ink)}
+.app-nav .nav-link-bm .bm-tab-badge.is-overdue,.app-nav .nav-link-bm[aria-current="page"] .bm-tab-badge.is-overdue{background:var(--warning-bg);border-color:var(--warning-line);color:var(--warning)}
+@media(max-width:999px){.app-nav .nav-link-bm{width:100%;justify-content:space-between}}
+.bm-audit-disclosure{border:1px solid var(--line);border-radius:12px;background:var(--subtle)}
+.bm-audit-disclosure>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 14px;cursor:pointer;list-style:none;color:var(--ink);font-size:15px;font-weight:700;user-select:none}
+.bm-audit-disclosure>summary::-webkit-details-marker{display:none}
+.bm-audit-disclosure>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform var(--motion-fast) var(--motion-ease)}
+.bm-audit-disclosure[open]>summary::after{transform:rotate(-135deg)}
+.bm-audit-disclosure>summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:11px}
+.bm-audit-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.bm-audit-disclosure>ol{margin:0;padding:4px 16px 14px 2.4em;border-top:1px solid var(--line)}
+.bm-audit-disclosure>ol li:first-child{margin-top:10px}
+@media(prefers-reduced-motion:reduce){.bm-audit-disclosure>summary::after{transition:none}}
+
+/* ---- Batch 2 (9 Dec 2026): Full-width Explore-style BM Photo Card Grid + Right-Side Slide-Over Detail Drawer ---- */
+.bm-layout{display:block;height:auto}
+.bm-layout[data-mobile-view="detail"]>.bm-queue{display:block}
+.bm-queue{display:block;height:auto;overflow:visible;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.bm-queue-heading{margin:0 0 14px;padding:0 2px}
+.bm-queue-heading h2{font-size:20px;margin:0}
+.bm-queue-heading span{font-size:14px;font-weight:500;color:var(--muted)}
+.bm-queue #bm-queue-list{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;flex:none;overflow:visible;padding-right:0;scrollbar-gutter:auto}
+@media(min-width:680px){.bm-queue #bm-queue-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1040px){.bm-queue #bm-queue-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1280px){.bm-queue #bm-queue-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bm-queue-card{position:relative;display:flex;flex-direction:column;width:100%;min-height:0;margin:0;padding:0;overflow:hidden;border:1px solid var(--surface-edge);border-radius:19px;background:var(--card-surface);box-shadow:var(--surface-shadow);color:var(--ink);text-align:left;cursor:pointer}
+.bm-queue-card:hover{background:var(--card-surface);border-color:var(--primary);box-shadow:var(--float-shadow),var(--glass-shadow)}
+.bm-queue-card.selected{background:var(--card-surface);border-color:var(--primary);box-shadow:0 0 0 2px var(--primary),var(--surface-shadow)}
+.bm-queue-card .card-media{width:100%;aspect-ratio:auto;height:var(--card-media-height);background:var(--media);flex:none}
+@media(max-width:679px){.bm-queue-card .card-media{height:auto;aspect-ratio:16/10}}
+.bm-queue-card .card-media img{width:100%;height:100%;object-fit:cover}
+.bm-queue-card .card-media .no-photo{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px}
+.bm-card-body{display:flex;flex-direction:column;flex:1;gap:8px;width:100%;padding:14px 16px 16px}
+.bm-card-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
+.bm-card-chips>.item-chip{flex:1 1 auto;justify-content:center}
+.bm-card-chips>.past-due-flag{margin-left:0}
+.bm-queue-card h3{margin:0;font-size:17px;line-height:1.35;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.bm-queue-card .card-meta{margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+.bm-queue-card .card-meta.card-stored{position:relative;display:grid;gap:2px;margin:4px 0 0;padding:10px 0 0}
+.bm-queue-card .card-meta.card-stored::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--line) 18%,var(--line) 82%,transparent);pointer-events:none}
+.bm-queue-card .card-stored-value{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.bm-queue-card .card-when{margin-top:auto;padding-top:4px;font-weight:600;color:var(--ink)}
+.bm-queue-card .bm-queue-person{margin:auto 0 0;padding-top:6px;display:flex;flex-direction:column;gap:4px}
+.bm-queue-card .bm-queue-person .person-identity{font-size:14px;font-weight:600;color:var(--ink)}
+.bm-queue-card .bm-queue-person .card-meta{font-size:13.5px}
+.bm-drawer-backdrop{position:fixed;inset:0;z-index:1055;background:var(--scrim)}
+.bm-drawer-backdrop[hidden]{display:none}
+.bm-detail{position:fixed;top:0;right:0;bottom:0;z-index:1060;display:flex;flex-direction:column;width:min(680px,100vw);max-width:100vw;height:100dvh;margin:0;padding:0;border:0;border-left:1px solid var(--surface-edge);border-radius:20px 0 0 20px;background:var(--surface-popup);box-shadow:-18px 0 48px rgb(3 6 18 / .34);overflow:hidden;scrollbar-gutter:auto}
+.bm-detail[hidden]{display:none}
+.bm-drawer-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--surface-popup)}
+.bm-drawer-nav{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.bm-drawer-step{min-height:40px;padding:6px 12px;gap:5px;font-size:14px}
+.bm-drawer-pos{min-width:3ch;text-align:center;font-size:13.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.bm-drawer-bar .bm-back{display:inline-flex!important;width:auto;min-height:40px;margin:0;padding:6px 14px;gap:6px;font-size:14px}
+.bm-drawer-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:22px 24px 28px;scroll-padding-bottom:96px}
+.bm-drawer-body .bm-detail-actions{position:sticky;bottom:0;margin-top:20px;background:var(--surface-popup);border-color:var(--surface-edge);box-shadow:0 -8px 20px rgb(3 6 18 / .18)}
+html:has(.bm-layout[data-drawer="open"]){overflow:hidden}
+@media(max-width:679px){
+  .bm-detail{width:100vw;border-left:0;border-radius:0}
+  .bm-drawer-bar{padding:12px 14px}
+  .bm-drawer-body{padding:16px 16px 24px}
+  .bm-drawer-step span{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bm-drawer-backdrop:not([hidden]){opacity:1;transition:opacity var(--motion-fast) var(--motion-ease)}
+  @starting-style{.bm-drawer-backdrop:not([hidden]){opacity:0}}
+  .bm-detail:not([hidden]){opacity:1;transform:translateX(0);transition:transform var(--motion-base) var(--motion-ease),opacity var(--motion-fast) var(--motion-ease)}
+  @starting-style{.bm-detail:not([hidden]){opacity:.75;transform:translateX(100%)}}
 }
