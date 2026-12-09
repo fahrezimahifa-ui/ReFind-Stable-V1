@@ -93,15 +93,15 @@ final class PageController
         if ($def['roles'] && ! in_array($u->role, $def['roles'], true)) {
             return response()->view('message', ['TITLE' => 'Access not available', 'MESSAGE' => 'This page belongs to another role.', 'BACK_URL' => $urls->landingUrl($user), 'BASE_PATH' => '/'] + $this->navData($r, $auth, $u, 'message'), 403, Contract::headers(false));
         }
-        if ($user && ($route === 'login.html' || ($route === 'index.html' && $u->role === 'BUILDING_MANAGEMENT'))) {
-            return redirect($route === 'login.html' ? $urls->safeReturn($r->query('return', ''), $user) : $urls->landingUrl($user));
+        if ($user && ($route === 'login.html' || ($u->role === 'BUILDING_MANAGEMENT' && ($route === 'index.html' || ($route === 'browse.html' && ClaimStages::has('status')))))) {
+            return redirect($route === 'login.html' ? $urls->safeReturn($r->query('return', ''), $user) : ($route === 'browse.html' ? '/admin.html?tab=reports' : $urls->landingUrl($user)));
         }
         // BM Reports tab needs the Phase 8 status stage; Pickups needs the Phase 7 pickup stage.
         $unsupportedBmTab = $route === 'admin.html' && (($r->query('tab') === 'reports' && ! ClaimStages::has('status')) || ($r->query('tab') === 'handover' && ! ClaimStages::has('pickup')));
         // The claim form exists only where the Phase 6 Student stage is enabled (fail closed elsewhere).
         $served = array_merge(['home.html', 'login.html', 'browse.html', 'item.html', 'report.html', 'my-reports.html', 'bm.html'], ClaimStages::has('student') ? ['claim.html'] : [], ClaimStages::has('pickup') ? ['notifications.html'] : [], ClaimStages::has('history') ? ['history.html'] : [], ClaimStages::has('account') ? ['profile.html', 'settings.html'] : [], RegistrationService::available() ? ['register.html'] : []);
         if ($unsupportedBmTab || ! in_array($def['page'], $served, true)) {
-            return response()->view('message', ['TITLE' => 'Not available in this proof of concept', 'MESSAGE' => 'This workflow is reserved for a later reviewed migration phase.', 'BACK_URL' => $u->role === 'BUILDING_MANAGEMENT' ? '/browse.html' : '/index.html', 'BASE_PATH' => '/'] + $this->navData($r, $auth, $u, 'message'), 501, Contract::headers(false));
+            return response()->view('message', ['TITLE' => 'Not available in this proof of concept', 'MESSAGE' => 'This workflow is reserved for a later reviewed migration phase.', 'BACK_URL' => $u->role === 'BUILDING_MANAGEMENT' ? '/admin.html?tab=claims' : '/index.html', 'BASE_PATH' => '/'] + $this->navData($r, $auth, $u, 'message'), 501, Contract::headers(false));
         }
         $pageName = basename($def['page'], '.html');
 

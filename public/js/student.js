@@ -196,8 +196,11 @@ $(async function(){
   async function itemDetail(){
     const id=params.get('id');let item,photoIndex=0,journeyAnimated=false;
     if(!validId(id)){showMissing();return;}
+    const isBm=app.state.user?.role==='BUILDING_MANAGEMENT';
+    if(isBm&&!fromNotifications&&!itemReturn&&!listReturn)$('#item-back').attr('href',app.base+'admin.html?tab=reports').find('span').text('Back to Reports');
+    const bmTabTarget=()=>{try{const t=new URL(listReturn?.url||'',location.origin).searchParams.get('tab');return t==='claims'?'#nav-bm-claims':t==='handover'||t==='pickups'?'#nav-bm-handover':'#nav-bm-reports';}catch{return '#nav-bm-reports';}};
     const navOrigin=!fromNotifications&&!itemReturn&&!listReturn&&document.referrer&&(()=>{try{return new URL(document.referrer).pathname.endsWith('report.html');}catch{return false;}})()?'my-reports':itemOriginKey;
-    const syncItemNav=origin=>{const target={'my-reports':'[data-main-nav="my-reports"]','claim-detail':'[data-main-nav="my-reports"]',history:'[data-main-nav="history"]',notifications:'[data-main-nav="notifications"]',home:'#nav-home',admin:'#nav-home'}[origin]||'[data-main-nav="browse"]';$('#nav-home,[data-main-nav]').removeAttr('aria-current');$(target).attr('aria-current','page');};
+    const syncItemNav=origin=>{const target=isBm?({history:'[data-main-nav="history"]',notifications:'[data-main-nav="notifications"]'}[origin]||bmTabTarget()):({'my-reports':'[data-main-nav="my-reports"]','claim-detail':'[data-main-nav="my-reports"]',history:'[data-main-nav="history"]',notifications:'[data-main-nav="notifications"]',home:'#nav-home',admin:'#nav-home'}[origin]||'[data-main-nav="browse"]');$('#nav-home,[data-main-nav],[data-bm-tab]').removeAttr('aria-current');$(target).attr('aria-current','page');};
     syncItemNav(navOrigin);
     const shortBackTitle=t=>{const chars=Array.from(String(t||'').trim());return chars.length>36?chars.slice(0,35).join('').trimEnd()+'…':chars.join('');};
     function showPhoto(){const photo=item.photos[photoIndex],image=$('#gallery-image');if(photo&&image.attr('src')!==photo)U.fadeImage(image.off('load error'));image.attr({src:photo||'',alt:item.title}).prop('hidden',!photo);$('#gallery-empty').prop('hidden',!!photo);$('#gallery-open').prop('disabled',!photo);$('#gallery-thumbs button').attr('aria-pressed','false').eq(photoIndex).attr('aria-pressed','true');}
@@ -946,9 +949,11 @@ $(async function(){
         const box=$('#history-results').empty();
         if(data.items.length){data.items.forEach(item=>box.append(U.card(item)));}
         else{
+          const bmUser=app.state.user?.role==='BUILDING_MANAGEMENT';
+          const activeHref=bmUser?app.base+'admin.html?tab=reports'+(values.q?'&'+query({q:values.q}):''):app.base+'browse.html'+(values.q?'?'+query({q:values.q}):'');
           const emptyBox=$('<div>').addClass('empty-state').append(
             $('<h2>').text('No history results'),
-            $('<p>').append('Try another view or search. Active reports are in ',$('<a>').addClass('text-link').attr('href',app.base+'browse.html'+(values.q?'?'+query({q:values.q}):'')).text('Explore'),'.')
+            $('<p>').append('Try another view or search. Active reports are in ',$('<a>').addClass('text-link').attr('href',activeHref).text(bmUser?'Reports':'Explore'),'.')
           );
           if(values.q||tab!=='all'){
             const actions=$('<div>').addClass('empty-state-actions');
