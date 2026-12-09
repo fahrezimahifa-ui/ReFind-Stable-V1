@@ -105,9 +105,18 @@ final class ClaimReadRepository
             .$clause.' ORDER BY c.updated_at DESC,c.claim_id DESC LIMIT ? OFFSET ?',
             [...$bindings, $limit, $offset],
         );
+        $itemIds = array_values(array_unique(array_map(fn ($c) => (int) $c['item_id'], $claims)));
+        $itemPhotos = [];
+        if ($itemIds) {
+            $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
+            foreach ($this->rows("SELECT item_id,photo_id FROM item_photos WHERE item_id IN ($placeholders) AND photo_kind='ITEM' ORDER BY item_id,is_primary DESC,photo_id", $itemIds) as $p) {
+                $itemPhotos[(string) $p['item_id']][] = '/api/photos.php?kind=item&id='.(int) $p['photo_id'];
+            }
+        }
         foreach ($claims as &$claim) {
             $claim['claim_id'] = (string) $claim['claim_id'];
             $claim['item_id'] = (string) $claim['item_id'];
+            $claim['photos'] = $itemPhotos[$claim['item_id']] ?? [];
             $claim['resubmitted'] = (bool) $claim['resubmitted'];
             $claim = $this->dates($this->avatar($claim));
         }
@@ -115,6 +124,64 @@ final class ClaimReadRepository
         $counts = array_column($this->rows('SELECT claim_status,COUNT(*) AS n FROM claims GROUP BY claim_status'), 'n', 'claim_status');
 
         return $this->page($claims, $total, $page, $limit) + ['counts' => $counts];
+    }
+
+    /** Photo search on the BM Claims tab: matching claims in visual rank order, matched photo first. */
+    public function projectRanked(array $matches, string $status = 'active'): array
+    {
+        if (! $matches) {
+            return [];
+        }
+        $itemIds = array_values(array_unique(array_map(fn ($m) => (int) $m['item_id'], $matches)));
+        $marks = implode(',', array_fill(0, count($itemIds), '?'));
+        $where = ["c.item_id IN ($marks)"];
+        $bindings = $itemIds;
+        if ($status === '' || $status === 'active') {
+            $where[] = "c.claim_status IN ('PENDING','NEED_MORE_INFO')";
+        } elseif ($status !== 'all') {
+            if (! in_array($status, [...self::ACTIVE_CLAIMS, 'APPROVED', 'REJECTED', 'WITHDRAWN'], true)) {
+                throw new ContractError('Invalid claim state.', 400);
+            }
+            $where[] = 'c.claim_status=?';
+            $bindings[] = $status;
+        }
+        $claims = $this->rows(
+            'SELECT c.claim_id,c.item_id,c.claim_status,c.created_at,c.updated_at,i.title,u.full_name AS claimant_name,u.avatar_path AS claimant_avatar_path,(SELECT COUNT(*) FROM claim_photos p WHERE p.claim_id=c.claim_id) AS proof_count,'
+            ."(c.claim_status='PENDING' AND EXISTS(SELECT 1 FROM notifications n WHERE n.claim_id=c.claim_id AND n.user_id=c.claimant_user_id AND n.notification_type='CLAIM_NEEDS_INFO')) AS resubmitted"
+            .' FROM claims c JOIN items i ON i.item_id=c.item_id JOIN users u ON u.user_id=c.claimant_user_id WHERE '.implode(' AND ', $where)
+            .' ORDER BY c.updated_at DESC,c.claim_id DESC',
+            $bindings,
+        );
+        if (! $claims) {
+            return [];
+        }
+        $itemPhotos = [];
+        foreach ($this->rows("SELECT item_id,photo_id FROM item_photos WHERE item_id IN ($marks) AND photo_kind='ITEM' ORDER BY item_id,is_primary DESC,photo_id", $itemIds) as $p) {
+            $itemPhotos[(string) $p['item_id']][] = '/api/photos.php?kind=item&id='.(int) $p['photo_id'];
+        }
+        $byItem = [];
+        foreach ($claims as $claim) {
+            $claim['claim_id'] = (string) $claim['claim_id'];
+            $claim['item_id'] = (string) $claim['item_id'];
+            $claim['photos'] = $itemPhotos[$claim['item_id']] ?? [];
+            $claim['resubmitted'] = (bool) $claim['resubmitted'];
+            $claim = $this->dates($this->avatar($claim));
+            $byItem[$claim['item_id']][] = $claim;
+        }
+        $out = [];
+        foreach ($matches as $match) {
+            $photo = '/api/photos.php?kind=item&id='.(int) $match['photo_id'];
+            foreach ($byItem[(string) $match['item_id']] ?? [] as $claim) {
+                if (! in_array($photo, $claim['photos'], true)) {
+                    continue;
+                }
+                $claim['photos'] = [$photo, ...array_values(array_diff($claim['photos'], [$photo]))];
+                $claim['match_label'] = $match['label'];
+                $out[] = $claim;
+            }
+        }
+
+        return $out;
     }
 
     public function staffDetail(int $id, array $user): array

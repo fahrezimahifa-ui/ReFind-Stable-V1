@@ -24,11 +24,45 @@ final class PageController
 
     private function navData(Request $r, AuthService $auth, ?\App\Models\User $u, string $page): array
     {
+        $bm = $u?->role === 'BUILDING_MANAGEMENT';
+        $bmReports = $bm && ClaimStages::has('status');
+        $bmPickups = $bm && ClaimStages::has('pickup');
+        $bmTabRaw = $r->query('tab') === 'pickups' ? 'handover' : $r->query('tab');
+        $bmTab = $page === 'bm'
+            ? (($bmTabRaw === 'reports' && $bmReports) ? 'reports' : (($bmTabRaw === 'handover' && $bmPickups) ? 'handover' : 'claims'))
+            : '';
+        $bmClaimsCount = null;
+        $bmPickupsCount = null;
+        $bmPickupsOverdue = 0;
+        if ($bm) {
+            try {
+                $bmClaimsCount = (int) DB::selectOne("SELECT COUNT(*) AS n FROM claims WHERE claim_status IN ('PENDING','NEED_MORE_INFO')")->n;
+            } catch (\Throwable) {
+                $bmClaimsCount = null;
+            }
+            if ($bmPickups) {
+                try {
+                    $bmPickupsCount = (int) DB::selectOne("SELECT COUNT(*) AS n FROM handovers WHERE handover_status IN ('PENDING','SCHEDULED')")->n;
+                    $nowCampus = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
+                    $bmPickupsOverdue = (int) DB::selectOne("SELECT COUNT(*) AS n FROM handovers WHERE handover_status = 'SCHEDULED' AND scheduled_at IS NOT NULL AND scheduled_at < ?", [$nowCampus])->n;
+                } catch (\Throwable) {
+                    $bmPickupsCount = null;
+                    $bmPickupsOverdue = 0;
+                }
+            }
+        }
+
         return [
             'NAV_USER' => $u ? $auth->identity($u) : null,
             'NAV_PAGE' => $page,
             'NAV_UNREAD' => $u ? (int) DB::selectOne('SELECT COUNT(*) AS n FROM notifications WHERE user_id=? AND is_read=0', [$u->user_id])->n : 0,
             'NAV_ORIGIN' => $r->query('origin') === 'notifications' ? 'notifications' : '',
+            'NAV_BM_TAB' => $bmTab,
+            'NAV_BM_REPORTS' => $bmReports,
+            'NAV_BM_PICKUPS' => $bmPickups,
+            'NAV_BM_CLAIMS_COUNT' => $bmClaimsCount,
+            'NAV_BM_PICKUPS_COUNT' => $bmPickupsCount,
+            'NAV_BM_PICKUPS_OVERDUE' => $bmPickupsOverdue,
         ];
     }
 

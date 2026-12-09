@@ -7,7 +7,7 @@ window.PhotoSearch=class{
   constructor({field,after,container,endpoint,fields=()=>({}),toggle=null,onPrepare=null,onStart=()=>{},onResults=()=>{},onError=()=>{},onClear=()=>{}}){
     Object.assign(this,{endpoint,fields,onPrepare,onStart,onResults,onError,onClear});
     // toggle: {label, options:[[value,text],...], value}: a small switch in the pill; changing it searches again.
-    this.toggle=toggle;this.toggleValue=toggle?toggle.value:null;
+    this.toggle=toggle;this.toggleValue=toggle?toggle.value:null;this.toggleVisible=Boolean(toggle);
     this.files=[];this.sequence=0;this.busy=false;this.sayTimer=0;this.resultState=null;
     const camera='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8c.3-.4.7-.7 1.2-.7h3c.5 0 .9.3 1.2.7L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.25" stroke="currentColor" stroke-width="1.75"/></svg>';
     this.field=$(field).addClass('photo-search-field');
@@ -29,6 +29,7 @@ window.PhotoSearch=class{
   active(){return this.files.length>0;}
   // Shown only where photo search applies (e.g. BM's Reports tab); hiding it ends photo mode without callbacks.
   setAvailable(on){this.button.prop('hidden',!on);if(!on){this.clearError();if(this.files.length)this.reset();}}
+  setToggleVisible(on){this.toggleVisible=Boolean(this.toggle)&&Boolean(on);if(this.files.length)this.render();}
   reset(){this.sequence++;this.busy=false;this.resultState=null;this.clearError();this.files.forEach(f=>URL.revokeObjectURL(f.url));this.files=[];this.render();}
   pick(){if(this.busy)return;if(this.files.length>=3){this.say('Maximum 3 photos — remove one to add another.');return;}this.input.trigger('click');}
   clearError(){clearTimeout(this.sayTimer);this.status.text('').prop('hidden',true);}
@@ -117,7 +118,7 @@ window.PhotoSearch=class{
     const count=this.files.length+' photo'+(this.files.length===1?'':'s');
     const label=$('<span>').addClass('photo-search-label').text(this.busy?'Searching by photo…':this.resultState==='no_match'?'No close matches · '+count:'Searching by photo · '+count);
     const top=$('<span>').addClass('photo-search-top').append(thumbs,label);
-    if(this.toggle){const group=$('<span>').addClass('photo-search-toggle').attr({role:'group','aria-label':this.toggle.label});this.toggle.options.forEach(([value,text])=>group.append($('<button>').attr({type:'button','aria-pressed':String(value===this.toggleValue)}).toggleClass('active',value===this.toggleValue).text(text).on('click',()=>{if(this.busy||value===this.toggleValue)return;this.toggleValue=value;this.resultState=null;this.render();this.search();})));top.append(group);}
+    if(this.toggle&&this.toggleVisible){const group=$('<span>').addClass('photo-search-toggle').attr({role:'group','aria-label':this.toggle.label});this.toggle.options.forEach(([value,text])=>group.append($('<button>').attr({type:'button','aria-pressed':String(value===this.toggleValue)}).toggleClass('active',value===this.toggleValue).text(text).on('click',()=>{if(this.busy||value===this.toggleValue)return;this.toggleValue=value;this.resultState=null;this.render();this.search();})));top.append(group);}
     const add=$('<button>').attr('type','button').addClass('text-button photo-search-add').text('+ Add').prop('hidden',capped).on('click',()=>this.pick());
     const clear=$('<button>').attr('type','button').addClass('text-button photo-search-clear').text('× Clear').on('click',()=>this.clear());
     c.prepend(top,$('<span>').addClass('photo-search-actions').append(add,clear));
