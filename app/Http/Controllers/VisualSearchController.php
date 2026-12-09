@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 
 /**
  * Photo search endpoints (Laravel divergence from native, owner decision 25 Nov 2026):
- *   POST /api/visual-search.php         Students, Explore: 1–3 photo[] + Explore's structured filters
+ *   POST /api/visual-search.php         Signed-in users (Students & BM), Explore: 1–3 photo[] + Explore's structured filters
  *   POST /api/staff-visual-search.php   Building Management, Reports tab: 1–3 photo[] + type/status
  * Both answer with similarity labels only; Building Management still decides ownership.
  */
@@ -21,7 +21,7 @@ final class VisualSearchController
 {
     public function explore(Request $r, AuthService $auth, VisualSearch $search, ItemReadRepository $items)
     {
-        $u = $auth->require('STUDENT');
+        $u = $auth->require();
         Contract::allowed($r->query(), []);
         $user = ['user_id' => (string) $u->user_id, 'role' => $u->role];
         $result = $search->run($r, $user, 'explore');

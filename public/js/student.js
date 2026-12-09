@@ -26,8 +26,11 @@ $(async function(){
     if(page==='home'){
       initialFetches.homeItems=get('items.php',{limit:4,active:'1'}).catch(()=>null);
     }else if(page==='browse'&&!params.get('category_id')&&!params.get('location_id')&&!params.get('status')){
-      const t=(params.get('type')||'').toUpperCase(),d=params.get('date')||'';
-      initialFetches.browse=get('items.php',{q:(params.get('q')||'').trim(),type:['LOST','FOUND'].includes(t)?t:'',date:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:'',page:validPage(params.get('page')),active:'1'}).catch(()=>null);
+      let hasHandoff=false;try{hasHandoff=Boolean(sessionStorage.getItem('refind_photo_handoff'));}catch{}
+      if(!hasHandoff){
+        const t=(params.get('type')||'').toUpperCase(),d=params.get('date')||'';
+        initialFetches.browse=get('items.php',{q:(params.get('q')||'').trim(),type:['LOST','FOUND'].includes(t)?t:'',date:/^\d{4}-\d{2}-\d{2}$/.test(d)?d:'',page:validPage(params.get('page')),active:'1'}).catch(()=>null);
+      }
     }else if(page==='history'){
       const views=['all','returned','unclaimed','lost','found'],t=views.includes(params.get('view'))?params.get('view'):'all';
       initialFetches.history=get('items.php',{q:(params.get('q')||'').trim(),page:validPage(params.get('page')),closed:'1',...(['lost','found'].includes(t)?{type:t.toUpperCase()}:{}),...(t==='returned'?{status:'RESOLVED'}:{}),...(t==='unclaimed'?{status:'UNCLAIMED_CLOSED'}:{})}).catch(()=>null);
@@ -119,7 +122,7 @@ $(async function(){
         $('#result-count').text(U.plural(data.total,{LOST:'lost report',FOUND:'found report'}[type]||'report')+' · '+(values.status==='AVAILABLE'?'available · ':(values.status?'':'active · '))+'newest first');if(data.items.length)showList('#browse-results',data.items);else $('#browse-results').empty().append(noResults(values));U.pager(data,next=>load(next),'#result-count');history.replaceState(null,'',app.base+'browse.html?'+query(values));loading(false);document.body.dataset.ready='true';}catch(e){if(seq===request)failed(e);}}
     $('#filter-toggle').on('click',()=>{const open=$('#advanced-filters').prop('hidden');$('#advanced-filters').prop('hidden',!open);$('#filter-toggle').attr('aria-expanded',String(open));});
     $('#filter-q').on('input',()=>{clearTimeout(timer);if(photo?.active()){photo.clear(false);return;}timer=setTimeout(()=>load(1),200);});$('#filter-category,#filter-location,#filter-status,#filter-date').on('change',refresh);
-    $('[data-filter-type]').on('click',function(){type=$(this).attr('data-filter-type');refresh();});$('#clear-filters,#clear-filters-panel').on('click',()=>{$('#filter-category,#filter-location,#filter-status,#filter-date').val('');refresh();});bindRetry(load);U.trackReturn('browse','Back to Explore');await load();U.restoreReturn('browse');
+    $('[data-filter-type]').on('click',function(){type=$(this).attr('data-filter-type');refresh();});$('#clear-filters,#clear-filters-panel').on('click',()=>{$('#filter-category,#filter-location,#filter-status,#filter-date').val('');refresh();});bindRetry(load);U.trackReturn('browse','Back to Explore');const handoff=photo?PhotoSearch.takeStash():null;if(handoff){tabState('[data-filter-type]','data-filter-type',type);syncFilterButton();await photo.addPrepared(handoff);}else await load();U.restoreReturn('browse');
   }
   // Report journey: five steps derived from the status contract, plus a newest-first history log.
   // Each step carries one short line saying what it means (the status labels themselves never change).
@@ -965,6 +968,7 @@ $(async function(){
   }
   async function homeDiscovery(){
     if(app.state.user?.role!=='STUDENT')return;
+    if(visualEnabled&&window.PhotoSearch)new PhotoSearch({field:$('#member-home .search-row .search-field'),after:'#member-home .search-row',onPrepare:async blob=>{await PhotoSearch.stash(blob);location.assign(app.base+'browse.html?type=found');}});
     U.trackReturn('home','Back to Home');
     const homeGrid=$('#home-reports');
     const homeSkel=setTimeout(()=>{if(!homeGrid.children().length)homeGrid.append(U.skeleton(innerWidth>=680?4:2));},150);
@@ -1000,7 +1004,7 @@ $(async function(){
     $('#home-discovery').prop('hidden',false);document.body.dataset.studentReady='true';U.restoreReturn('home');
   }
   const refsJob=page==='home'?null:U.getReferences().catch(()=>null);
-  try{const state=await shell.ready;U.showFlash();$('[data-student-only]').prop('hidden',state.user?.role!=='STUDENT');if(page==='home'){await homeDiscovery();return;}if(!state.authenticated)return;visualEnabled=state.visual_search_enabled===true;refs=(await refsJob)||await U.getReferences();const controllers={browse:discovery,item:itemDetail,report:reportForm,claim:claimForm,'my-reports':activity,notifications,history:historyPage};if(controllers[page])await controllers[page]();}catch(e){failed(e);$('#retry-page').off('click.student').on('click.student',()=>location.reload());}
+  try{const state=await shell.ready;U.showFlash();$('[data-student-only]').prop('hidden',state.user?.role!=='STUDENT');visualEnabled=state.visual_search_enabled===true;if(page==='home'){await homeDiscovery();return;}if(!state.authenticated)return;refs=(await refsJob)||await U.getReferences();const controllers={browse:discovery,item:itemDetail,report:reportForm,claim:claimForm,'my-reports':activity,notifications,history:historyPage};if(controllers[page])await controllers[page]();}catch(e){failed(e);$('#retry-page').off('click.student').on('click.student',()=>location.reload());}
 });
 
 // Phones: a group of four or more view tabs becomes one labelled select. It drives the same buttons, so every page

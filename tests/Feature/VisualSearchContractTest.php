@@ -160,9 +160,9 @@ final class VisualSearchContractTest extends TestCase
             $this->withAuthState(function () {
                 $this->assertError($this->search([$this->photo([200, 30, 30])]), 401, 'authentication_required');
                 $this->asUser($this->bm);
-                $this->assertError($this->search([$this->photo([200, 30, 30])]), 403, 'forbidden');
+                $this->search([$this->photo([200, 30, 30])])->assertOk();
                 $session = $this->getJson('/api/session.php');
-                $this->assertFalse($session->json('visual_search_enabled'));
+                $this->assertTrue($session->json('visual_search_enabled'));
                 $this->assertTrue($session->json('visual_staff_enabled'));
                 $this->asUser($this->studentA);
                 $this->assertError($this->search([$this->photo([200, 30, 30])], [], '/api/staff-visual-search.php'), 403, 'forbidden');

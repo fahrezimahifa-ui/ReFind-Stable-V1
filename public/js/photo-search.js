@@ -4,8 +4,8 @@
 // 250 KB, which also drops EXIF), up to 3 photos sit in a chip under the search row, and every change re-runs the
 // search. Photos stay in this tab's memory only; the server compares them and discards them.
 window.PhotoSearch=class{
-  constructor({field,after,container,endpoint,fields=()=>({}),toggle=null,onStart=()=>{},onResults=()=>{},onError=()=>{},onClear=()=>{}}){
-    Object.assign(this,{endpoint,fields,onStart,onResults,onError,onClear});
+  constructor({field,after,container,endpoint,fields=()=>({}),toggle=null,onPrepare=null,onStart=()=>{},onResults=()=>{},onError=()=>{},onClear=()=>{}}){
+    Object.assign(this,{endpoint,fields,onPrepare,onStart,onResults,onError,onClear});
     // toggle: {label, options:[[value,text],...], value}: a small switch in the pill; changing it searches again.
     this.toggle=toggle;this.toggleValue=toggle?toggle.value:null;
     this.files=[];this.sequence=0;this.busy=false;this.sayTimer=0;this.resultState=null;
@@ -66,9 +66,36 @@ window.PhotoSearch=class{
   }
   async confirm(){
     const d=this.dialog,go=d.find('[data-crop-search],[data-crop-whole]').prop('disabled',true);
-    try{const blob=await this.prepare();d[0].close();this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();}
+    try{const blob=await this.prepare();if(this.onPrepare){await this.onPrepare(blob);d[0].close();this.clearError();return;}d[0].close();this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();}
     catch(e){d.find('.photo-crop-error').text(e.message||'That photo could not be prepared. Try another one.').prop('hidden',false);}
     finally{go.prop('disabled',false);}
+  }
+  async addPrepared(blob){
+    if(!blob||this.files.length>=3)return;
+    this.clearError();this.files.push({blob,url:URL.createObjectURL(blob)});this.render();await this.search();
+  }
+  static stash(blob){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>{
+        try{sessionStorage.setItem('refind_photo_handoff',JSON.stringify({ts:Date.now(),dataUrl:String(reader.result||'')}));resolve();}
+        catch{reject(new Error('Could not carry the photo to Explore. Try searching directly on Explore.'));}
+      };
+      reader.onerror=()=>reject(new Error('That photo could not be prepared. Try another one.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  static takeStash(){
+    let raw='';
+    try{raw=sessionStorage.getItem('refind_photo_handoff')||'';sessionStorage.removeItem('refind_photo_handoff');}catch{return null;}
+    if(!raw)return null;
+    try{
+      const data=JSON.parse(raw);
+      if(!data||typeof data.dataUrl!=='string'||!data.dataUrl.startsWith('data:image/jpeg;base64,')||Date.now()-Number(data.ts||0)>120000)return null;
+      const bin=atob(data.dataUrl.slice(data.dataUrl.indexOf(',')+1)),bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      return new Blob([bytes],{type:'image/jpeg'});
+    }catch{return null;}
   }
   async prepare(){
     const b=this.box,bm=this.bitmap,sx=Math.round(b.x*bm.width),sy=Math.round(b.y*bm.height),sw=Math.max(1,Math.round(b.w*bm.width)),sh=Math.max(1,Math.round(b.h*bm.height));
