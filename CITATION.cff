@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "All rights reserved (view and evaluation only). If referencing this project, please cite the original author using the metadata below."
+title: "ReFind — Campus Lost & Found Platform"
+type: software
+authors:
+  - family-names: Mahifa
+    given-names: Fahrezi Baihaki
+    affiliation: "Universitas Multimedia Nusantara"
+    website: "https://fahrezi-portfolio-3d.vercel.app"
+date-released: "2026-12-29"
+url: "https://refind-stable.vercel.app"
+repository-code: "https://github.com/fahrezimahifa-ui/ReFind-Stable-V1"
+license-url: "https://github.com/fahrezimahifa-ui/ReFind-Stable-V1/blob/main/LICENSE"
+abstract: "Full-stack campus lost-and-found platform built with Laravel, supporting verified item claims, handover tracking, and visual photo search."
+keywords:
+  - laravel
+  - php
+  - full-stack
+  - campus-platform
+  - lost-and-found
