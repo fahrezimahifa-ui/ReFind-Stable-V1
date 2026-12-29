@@ -42,3 +42,9 @@ The verifier uses B fixtures, samples resources, compares protected state and al
 Private manifests are under `state/academic-test/operations/manifests`; snapshots are under `state/academic-test/snapshots`. Never copy these, credentials, session files or private media into Git. Reconciliation uses an explicit operation ID and the transaction ledger. Restoration is a separate CLI-only, quiescent-test operation and refuses web processes; review the report before using either tool.
 
 Nothing is pushed or deployed. Milestone A is preserved on `migration/laravel13`; starting that release requires its original source checkout and launcher instructions. Native ReFind and persistent QA remain independent.
+
+## License
+
+All Rights Reserved — View & Evaluation Only. See [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), and [`CITATION.cff`](CITATION.cff).
+
+Copyright (c) 2026 Fahrezi Baihaki Mahifa. Consistent with `composer.json` (`proprietary`), this repository is publicly readable for viewing and evaluation only; copying, redeploying, redistributing, or claiming authorship requires written permission.

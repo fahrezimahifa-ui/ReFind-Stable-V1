@@ -1,0 +1,48 @@
+All Rights Reserved — View & Evaluation Only License
+
+Copyright (c) 2026 Fahrezi Baihaki Mahifa
+Repository: https://github.com/fahrezimahifa-ui/ReFind-Stable-V1
+Live Demo: https://refind-stable.vercel.app
+Portfolio: https://fahrezi-portfolio-3d.vercel.app
+
+All rights are reserved. Consistent with the repository's composer.json
+designation ("proprietary"), this codebase, including its Laravel
+application code, database schema, migrations, UI templates, assets,
+documentation, and verification scripts (collectively, the "Work"), is
+proprietary and protected under applicable copyright laws.
+
+1. Permitted Use (Viewing & Evaluation Only)
+You may view and read the source code and documentation in this
+repository on GitHub (and inspect the official live demo) solely to
+evaluate the author's software engineering and systems design work (for
+example, recruiting, hiring, or authorized academic review).
+
+2. Prohibited Uses
+Without prior written permission from Fahrezi Baihaki Mahifa, you may
+not:
+- Copy, republish, mirror, or redistribute any substantial portion of the
+  Work.
+- Deploy, host, distribute, sublicense, sell, or use the Work for any
+  commercial or non-commercial application or product.
+- Modify, fork for redistribution, or publish derivative works or clones
+  based on the Work.
+- Remove, obscure, or alter any copyright notice, attribution, or link to
+  the original author.
+- Claim authorship of the Work or submit it (in whole or in part) as your
+  own coursework, capstone, or portfolio project.
+- Scrape or use the Work to train, fine-tune, or populate automated code
+  generation datasets.
+
+3. Third-Party Components
+Laravel, PHP packages, and frontend libraries listed in composer.json /
+package.json remain the property of their respective copyright holders
+and are governed by their own licenses.
+
+4. No Warranty
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+For permission or licensing inquiries, contact Fahrezi Baihaki Mahifa via
+https://fahrezi-portfolio-3d.vercel.app or
+https://www.linkedin.com/in/fahrezimahifa.
